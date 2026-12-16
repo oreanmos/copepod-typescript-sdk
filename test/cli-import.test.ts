@@ -240,6 +240,15 @@ describe('copepod content import', () => {
     expect(text()).not.toContain(KEY);
   });
 
+  it('warns about a slug the type cannot keep', async () => {
+    const { run, server, text } = setup();
+    server.content.addType('blog', { label: 'Blog', kind: 'collection', managed_by: 'code', fields: [{ name: 'body', kind: 'markdown' }] });
+    expect(await run(await folder({ 'a.md': '---\nslug: here\n---\nA\n' }))).toBe(0);
+    expect(text()).toContain('has no slug field');
+    expect(text()).toContain('warning a.md: slug is not a field of blog');
+    expect(server.content.entries('blog')[0]!.draft).toEqual({ body: 'A' });
+  });
+
   it('refuses what it cannot do before sending', async () => {
     const { run, env, io, server, text } = setup();
     expect(await run(path.join(dir, 'nowhere'))).toBe(2);

@@ -1,8 +1,9 @@
 # Copepod TypeScript SDK
 
 A typed client for the Copepod API that runs anywhere `fetch` does: browsers,
-Node 18+, Deno, Bun and edge runtimes. It has no runtime dependencies, is
-tree-shakeable (`sideEffects: false`), and covers the same API as the Rust SDK
+Node 18+, Deno, Bun and edge runtimes. The library has no runtime
+dependencies (the `copepod` command uses `yaml`, which browser bundles never
+include), is tree-shakeable (`sideEffects: false`), and covers the same API as the Rust SDK
 (`copepod-rust-sdk`) and the Dart SDK (`copepod-dart-sdk`). See
 [Parity](#parity) for how that is checked.
 
@@ -192,6 +193,54 @@ read-only.
 nothing on the server.
 
 Exit codes: 0 done, 1 refused or failed, 2 usage error.
+
+#### Importing Markdown
+
+Moving a blog from Netlify CMS, Jekyll or Hugo? Add one more script:
+
+```json
+{
+  "scripts": {
+    "content:import": "tsx --env-file=.env ./node_modules/@oreanmos/copepod-sdk/dist/cli/main.js content import"
+  }
+}
+```
+
+```sh
+npm run content:import -- ./old-posts --type blog
+```
+
+Every `*.md` and `*.markdown` file in the folder becomes a **draft** entry. The
+key needs `content:write`, and `content:publish` for `--publish`.
+
+| Front matter | Becomes |
+|---|---|
+| a key with the name of a field | that field, converted by its kind |
+| `slug` | the slug field; without it, the file name minus a leading `YYYY-MM-DD-` (`index.md` takes its folder's name) |
+| `draft: true` | the file is never published |
+| any other key (`date`, `tags`, `layout`, ...) | a warning; the value is dropped |
+
+The body goes to the type's first Markdown field, or to `--body-field <field>`.
+A value that cannot be converted is a warning and the field stays empty. Times
+without a zone are read as UTC. A relation takes the other entry's slug or id.
+
+Pictures and PDFs named by a relative path, in an image or file field or in a
+Markdown link or image, are uploaded and the link becomes `media:<id>`. The
+types are JPEG, PNG, WebP, GIF, AVIF and PDF, at most 25 MB; SVG is never
+uploaded, and nothing outside the folder is read. Web addresses, paths that
+start with `/`, links in code and HTML tags are left as they are.
+
+- A file whose slug already has an entry is skipped. `--update` saves it as a
+  new draft instead, keeping the fields the file does not name; what visitors see
+  does not change until it is published.
+- `--publish` publishes what was created or updated. When that fails the draft
+  stays; run again with `--update --publish`.
+- `--dry-run` prints what would happen and changes nothing. It reads the type
+  and the existing entries; with `--types <file>` it sends nothing at all and
+  so cannot tell which files exist.
+- `--state <file>` (default `.copepod-import.json`) remembers which pictures
+  were uploaded, so a second run does not upload them again. Keep it next to the
+  folder you import. It holds no secrets.
 
 ## The whole API
 

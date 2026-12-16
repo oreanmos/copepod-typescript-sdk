@@ -5,6 +5,7 @@ import { CopepodClient } from '../client.js';
 import { CopepodError } from '../core/errors.js';
 import type { ScopedContentClient } from '../scoped.js';
 import { readEnv } from './env.js';
+import { importFolder } from './import.js';
 import { changeLines } from './print.js';
 import { pull } from './pull.js';
 import { push } from './push.js';
@@ -27,12 +28,18 @@ const OPTIONS = {
   out: { type: 'string' },
   type: { type: 'string', multiple: true },
   force: { type: 'boolean' },
+  'body-field': { type: 'string' },
+  publish: { type: 'boolean' },
+  update: { type: 'boolean' },
+  state: { type: 'string' },
 } as const;
 
 interface Command {
   flags: readonly (keyof typeof OPTIONS)[];
-  required: 'types' | 'out';
-  run(scoped: ScopedContentClient, values: Values, out: (line: string) => void): Promise<number>;
+  required: 'types' | 'out' | 'type';
+  /** The name of the argument after the command, when it takes one. */
+  argument?: string;
+  run(scoped: ScopedContentClient, values: Values, out: (line: string) => void, argument: string): Promise<number>;
 }
 
 const COMMANDS: Record<string, Command> = {
@@ -47,6 +54,26 @@ const COMMANDS: Record<string, Command> = {
     required: 'out',
     run: (scoped, v, out) => pull(scoped, { out: v.out as string, types: (v.type as string[] | undefined) ?? [], force: v.force === true }, out),
   },
+  import: {
+    flags: ['type', 'types', 'body-field', 'publish', 'update', 'dry-run', 'state'],
+    required: 'type',
+    argument: '<folder>',
+    run: (scoped, v, out, folder) => {
+      const [type, ...more] = v.type as string[];
+      if (more.length) throw new UsageError('import takes one --type.', true);
+      const flags = {
+        folder,
+        type: type!,
+        types: v.types as string | undefined,
+        bodyField: v['body-field'] as string | undefined,
+        publish: v.publish === true,
+        update: v.update === true,
+        dryRun: v['dry-run'] === true,
+        state: (v.state as string | undefined) ?? '.copepod-import.json',
+      };
+      return importFolder(scoped, flags, out);
+    },
+  },
 };
 
 function parse(argv: readonly string[]) {
@@ -58,16 +85,17 @@ function parse(argv: readonly string[]) {
 }
 
 /** The command the arguments name; `null` when they ask for help. */
-function select(argv: readonly string[]): { command: Command; values: Values } | null {
+function select(argv: readonly string[]): { command: Command; values: Values; argument: string } | null {
   const { values, positionals } = parse(argv);
   if (!argv.length || values.help === true) return null;
   const [area, verb, ...rest] = positionals;
-  const command = area === 'content' && verb !== undefined && Object.hasOwn(COMMANDS, verb) && !rest.length ? COMMANDS[verb]! : undefined;
-  if (!command) throw new UsageError(`Unknown command: ${positionals.join(' ')}`, true);
+  const command = area === 'content' && verb !== undefined && Object.hasOwn(COMMANDS, verb) ? COMMANDS[verb]! : undefined;
+  if (!command || rest.length > (command.argument ? 1 : 0)) throw new UsageError(`Unknown command: ${positionals.join(' ')}`, true);
   const stray = Object.keys(values).find((flag) => !(command.flags as readonly string[]).includes(flag));
   if (stray) throw new UsageError(`--${stray} does not belong to this command.`, true);
   if (!values[command.required]) throw new UsageError(`--${command.required} is required.`, true);
-  return { command, values };
+  if (command.argument && !rest[0]) throw new UsageError(`${command.argument} is required.`, true);
+  return { command, values, argument: rest[0] ?? '' };
 }
 
 /** One line for an error: never the error object, which could carry the request. */
@@ -100,7 +128,7 @@ export async function runCli(argv: string[], env: Env, io: CliIo): Promise<numbe
     }
     const vars = readEnv(env);
     const client = new CopepodClient({ baseUrl: vars.url, apiKey: vars.key, fetch: io.fetch });
-    return await selected.command.run(client.app(vars.orgId, vars.appId).content(), selected.values, out);
+    return await selected.command.run(client.app(vars.orgId, vars.appId).content(), selected.values, out, selected.argument);
   } catch (e) {
     const code = report(e, err);
     if (e instanceof UsageError && e.showUsage) err(USAGE);

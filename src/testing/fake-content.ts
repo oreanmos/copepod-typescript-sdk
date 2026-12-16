@@ -2,8 +2,8 @@
 // uploads and delivery, with the paths, status codes and error bodies of
 // Copepod's content reference (§7, §9, §11). It keeps only what tests of the
 // content client and the `copepod` command need: no schedules, settings,
-// preview tokens, restores or deletes. Publishing checks `required` and the
-// slug, nothing else.
+// preview tokens, restores or deletes, and a file's `used_in` is always empty.
+// Publishing checks `required` and the slug, nothing else.
 import { deliver, entryPath, notFound, type FakeContentMedia, type FakeLiveEntry } from './fake-content-delivery.js';
 import { canonical, diffTypes, labelOf, relationTargets, type FakeContentField, type FakeContentType } from './fake-content-diff.js';
 import { empty, Fail, json, type FakeRow } from './fake-http.js';
@@ -130,6 +130,12 @@ export class FakeContent {
       case 'POST entries id publish':
         need('content:publish');
         return this.publish(this.entry(a!), await this.body(request));
+      case 'GET media id -': {
+        need('content:write');
+        const found = this.media.get(a!);
+        if (!found) throw new Fail(404, 'no such media', 'content_media_not_found');
+        return json(200, { ...found, used_in: [] });
+      }
       case 'POST media - -':
         need('content:write');
         return this.upload(request);
