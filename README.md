@@ -105,6 +105,58 @@ export default defineEventHandler(async (event) => {
 Analog's own docs are the reference for file locations, the API prefix and
 `load` typing; they have changed between versions.
 
+## Content on a website
+
+Describe the content types next to the pages that use them.
+`@oreanmos/copepod-sdk/content` is safe in a browser bundle: it holds no client
+and no key.
+
+```ts
+import { defineContentType, image, markdown, slug, text } from '@oreanmos/copepod-sdk/content';
+
+export const project = defineContentType('projects', {
+  label: 'Projects',
+  path: '/work/{slug}',
+  fields: {
+    name: text({ required: true, max: 80 }),
+    slug: slug({ from: 'name' }),
+    summary: text({ max: 200 }),
+    body: markdown(),
+    cover: image({ minWidth: 1200 }),
+  },
+});
+```
+
+Read and write with `contentSite`. The website's key belongs **on the server
+only**; give it the scopes `content:read` and `content:preview`, and nothing
+that writes.
+
+```ts
+// server only
+import { CopepodClient } from '@oreanmos/copepod-sdk';
+import { contentSite } from '@oreanmos/copepod-sdk/content';
+
+const copepod = new CopepodClient({ baseUrl: process.env['COPEPOD_URL']!, apiKey: process.env['COPEPOD_API_KEY']! });
+const content = contentSite(copepod.app('my-org', 'my-app').content());
+
+const page = await content.delivery(project).list({ sort: '-published_at', perPage: 12 });
+page.items[0]?.data.name; // string
+page.items[0]?.data.summary; // string | null
+const one = await content.delivery(project).get('new-racks', { previewToken });
+const cover = one.data.cover && copepod.contentDelivery.contentMediaUrl(one.data.cover.url);
+```
+
+A field is `T | null` unless it says `required: true`. Two cases can still leave a
+required value out: an entry published before the field became required, and
+the draft a preview token shows. A related entry that is not live reads as
+`null`.
+
+`content.entries(type)` creates drafts, saves, publishes and unpublishes them
+(with a key that has `content:write` and `content:publish`, or a dashboard
+session), and `content.types.push([project], { dryRun: true })` lists what a
+change of the types would do. A push applies nothing when any change would empty
+stored values, unless `allowDestructive` is set.
+
 ## The whole API
 
 `CopepodClient` has one property per API area (`records`, `apps`, `billing`,

@@ -8,6 +8,10 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const here = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+// Inputs an entry must not pull in: the content entry holds no transport.
+const FORBIDDEN = {
+  'content-entry.js': [/dist[\\/]core[\\/]client\.js$/, /dist[\\/]client\.js$/, /node_modules[\\/]yaml[\\/]/],
+};
 const entries = fs.readdirSync(here).filter((f) => f.endsWith('-entry.js'));
 let failed = false;
 for (const e of entries) {
@@ -26,6 +30,13 @@ for (const e of entries) {
   if (staticNode.length) {
     failed = true;
     console.error(`${e}: imports Node built-ins: ${staticNode.map((i) => i.path).join(', ')}`);
+  }
+  for (const re of FORBIDDEN[e] ?? []) {
+    const hit = Object.keys(result.metafile.inputs).find((i) => re.test(i));
+    if (hit) {
+      failed = true;
+      console.error(`${e}: must not include ${hit}`);
+    }
   }
   const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
   console.log(`${e}: ${kb(code.length)} minified, ${kb(gzipSync(code).length)} gzipped`);

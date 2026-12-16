@@ -211,7 +211,7 @@ function server() {
   const scoped = new CopepodClient({ baseUrl: 'http://copepod.test', fetch: fake.fetch, apiKey: 'cms' }).app('org1', 'app1').content();
   return { fake, scoped, site: contentSite(scoped) };
 }
-const puts = (fake: FakeCopepod) => fake.requests.filter((r) => r.startsWith('PUT'));
+const puts = (fake: FakeCopepod) => fake.log.filter((r) => r.startsWith('PUT'));
 
 describe('pushContentTypes', () => {
   it('applies targets before the types that point at them', async () => {
@@ -222,13 +222,13 @@ describe('pushContentTypes', () => {
       [['blog', false, 'create_type'], ['team', false, 'create_type']],
     ]);
     expect(fake.content.getType('team')).toBeUndefined();
-    fake.requests.length = 0;
+    fake.log.length = 0;
     const done = await pushContentTypes(scoped, [blog, team]);
     expect(done.types.map((t) => [t.name, t.applied])).toEqual([['blog', true], ['team', true]]);
     const applied = puts(fake).slice(2).map((r) => r.split('/').pop());
     expect(applied).toEqual(['team', 'blog']);
     expect(fake.content.getType('blog')?.fields.find((f) => f.name === 'author')?.to).toBe('team');
-    fake.requests.length = 0;
+    fake.log.length = 0;
     const again = await pushContentTypes(scoped, [blog, team]);
     expect(again.types.flatMap((t) => t.changes)).toEqual([]);
     expect(again.types.map((t) => t.applied)).toEqual([false, false]);
@@ -272,7 +272,7 @@ describe('pushContentTypes', () => {
   it('refuses duplicate names before any request', async () => {
     const { fake, scoped } = server();
     await expect(pushContentTypes(scoped, [team, team])).rejects.toThrow(/team/);
-    expect(fake.requests).toEqual([]);
+    expect(fake.log).toEqual([]);
   });
 });
 

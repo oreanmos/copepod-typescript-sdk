@@ -1,5 +1,6 @@
 // The README's examples, type-checked and run against the fake server.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import { contentSite, defineContentType, image, markdown, slug, text } from '../src/content/index.js';
 import { CopepodClient, CopepodCore, Filter, RecordsApi } from '../src/index.js';
 import { FakeCopepod } from '../src/testing/index.js';
 
@@ -23,5 +24,36 @@ describe('README examples', () => {
     expect(all).toEqual(['Hello']);
     const records = new RecordsApi(new CopepodCore({ baseUrl: 'http://copepod.test', fetch: server.fetch, apiKey: 'server-key' }));
     expect((await records.records('org1', 'app1', 'notes').list()).total_items).toBe(1);
+  });
+
+  it('content on a website against the fake', async () => {
+    const project = defineContentType('projects', {
+      label: 'Projects',
+      path: '/work/{slug}',
+      fields: {
+        name: text({ required: true, max: 80 }),
+        slug: slug({ from: 'name' }),
+        summary: text({ max: 200 }),
+        body: markdown(),
+        cover: image({ minWidth: 1200 }),
+      },
+    });
+    const server = new FakeCopepod({
+      apiKeys: { editor: ['content:manage', 'content:write', 'content:publish'], website: ['content:read', 'content:preview'] },
+    });
+    const of = (apiKey: string) => new CopepodClient({ baseUrl: 'http://copepod.test', apiKey, fetch: server.fetch });
+    const editor = contentSite(of('editor').app('org1', 'app1').content());
+    await editor.types.push([project]);
+    const draft = await editor.entries(project).create({ name: 'New racks', slug: 'new-racks' });
+    await editor.entries(project).publish(draft.id, { rev: draft.rev });
+
+    const copepod = of('website');
+    const content = contentSite(copepod.app('org1', 'app1').content());
+    const page = await content.delivery(project).list({ sort: '-published_at', perPage: 12 });
+    expectTypeOf(page.items[0]!.data.name).toEqualTypeOf<string>();
+    expectTypeOf(page.items[0]!.data.summary).toEqualTypeOf<string | null>();
+    expect(page.items[0]?.data.name).toBe('New racks');
+    const one = await content.delivery(project).get('new-racks', {});
+    expect(one.data.cover && copepod.contentDelivery.contentMediaUrl(one.data.cover.url)).toBeNull();
   });
 });
