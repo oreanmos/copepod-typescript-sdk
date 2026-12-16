@@ -4,33 +4,10 @@
 // conversions of the real server. Everything stays in memory; it opens no
 // socket and must not back a deployment.
 import { FakeFilterError, FakeIdent, fakeComparisons, matchesFakeFilter, parseFakeFilter, type FakeNode } from './fake-filter.js';
+import { FakeContent } from './fake-content.js';
+import { empty, Fail, json, type FakeRow } from './fake-http.js';
 
-type Row = Record<string, unknown>;
-
-class Fail extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    readonly code?: string,
-    readonly details: Row = {},
-  ) {
-    super(message);
-  }
-
-  toResponse(): Response {
-    return json(this.status, {
-      status: this.status,
-      ...(this.code ? { code: this.code, error: this.code } : {}),
-      message: this.message,
-      ...this.details,
-    });
-  }
-}
-
-const json = (status: number, body: unknown): Response =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-
-const empty = (status: number): Response => new Response(null, { status });
+type Row = FakeRow;
 
 /** A field of a collection definition. */
 export interface FakeField {
@@ -155,6 +132,9 @@ export class FakeCopepod {
   /** Called before every request; an answer replaces the server's. Throwing looks like a dead connection. */
   intercept?: (request: Request) => Promise<Response | null | undefined> | Response | null | undefined;
 
+  /** Content types, entries and media (the `/content/` routes). */
+  readonly content: FakeContent;
+
   /** Every request received, as `METHOD path`. */
   readonly log: string[] = [];
   /** The newest magic-link token mailed to each address. */
@@ -174,6 +154,7 @@ export class FakeCopepod {
     this.apiKeys = options.apiKeys ?? { 'server-key': ['records:*'] };
     this.now = options.now ?? Date.now;
     this.accessLifetimeMs = options.accessLifetimeMs ?? 15 * 60_000;
+    this.content = new FakeContent(() => this.now(), this.orgId, this.appId);
   }
 
   /** Create a collection from a `POST .../collections` body. */
@@ -247,6 +228,11 @@ export class FakeCopepod {
     const rest = s.slice(6);
     const m = request.method;
     if (rest[0] === 'auth' && rest.length >= 3) return this.auth(request, rest);
+    if (rest[0] === 'content') {
+      const key = request.headers.get('x-api-key');
+      if (key !== null && !(key in this.apiKeys)) throw new Fail(401, 'unauthorized');
+      return this.content.route(request, rest, url, { scope: (scope) => this.scope(request, scope), isKey: key !== null });
+    }
     if (rest[0] === 'records') {
       const caller = this.caller(request);
       const c = this.collections.get(rest[1]!);

@@ -2,7 +2,7 @@
 import type { CopepodClient } from './client.js';
 import type { JsonValue } from './core/json.js';
 import type { RecordQueryBuilder } from './core/query.js';
-import type { AbuseSignalReceipt, AbuseSignalRequest, AccountErased, ActiveAnnouncement, AiModelsResponse, AiResponse, AiTranscriptionRequest, AnalyticsEvent, AppLoginResult, AppMigration, AppRegisterRequest, AppRegisterResponse, AppUserTrust, AuthResponse, ContentReportPage, ContentReportQuery, ContentReportReceipt, ContentReportRequest, CreateLeadRequest, CreateLeadResponse, CreateOwnerIssue, CreateOwnerSubscriber, DecideOutcome, DecideRequest, DecideResponse, Donation, DonationConsent, DonationConsentResult, DonationCreated, DonationStatus, DonationsDeleted, EmailDeliveryEnqueueResponse, EmailDeliveryStatusBatchResponse, EmailDeliveryStatusResponse, FlaggedAppUsers, MfaEnrollResponse, MigrationInput, MigrationSyncResponse, ModerateRequest, ModerateResponse, ModerationOutcomeRequest, ModerationOutcomeResponse, MyRestrictions, OwnerAccepted, OwnerAudience, OwnerIssue, OwnerPage, OwnerSubscriber, PutOwnerAudience, ResolveReviewRequest, ResolveReviewResponse, RestrictionScope, ReviewQueuePage, ReviewQueueQuery, SubscriberQuery, SuspensionState, TrackEventsResponse, TransactionalEmailRequest, TrustActionPage, TrustDecisionPage, TrustDecisionQuery, UpdateMeRequest, WrongDecisionRequest, WrongDecisionResponse } from './models/index.js';
+import type { AbuseSignalReceipt, AbuseSignalRequest, AccountErased, ActiveAnnouncement, AiModelsResponse, AiResponse, AiTranscriptionRequest, AnalyticsEvent, AppLoginResult, AppMigration, AppRegisterRequest, AppRegisterResponse, AppUserTrust, AuthResponse, ContentDeliveryEntry, ContentDeliveryOptions, ContentDeliveryQuery, ContentEntriesQuery, ContentEntry, ContentEntryList, ContentMedia, ContentMediaDetail, ContentMediaList, ContentMediaQuery, ContentMediaUpdate, ContentPreviewToken, ContentPublishRequest, ContentReportPage, ContentReportQuery, ContentReportReceipt, ContentReportRequest, ContentSettings, ContentSettingsUpdate, ContentSitemapItem, ContentTypeInfo, ContentTypeInput, ContentTypePutResult, ContentTypeSummary, ContentVersion, ContentVersionSummary, ContentWebhookTest, CreateLeadRequest, CreateLeadResponse, CreateOwnerIssue, CreateOwnerSubscriber, DecideOutcome, DecideRequest, DecideResponse, Donation, DonationConsent, DonationConsentResult, DonationCreated, DonationStatus, DonationsDeleted, EmailDeliveryEnqueueResponse, EmailDeliveryStatusBatchResponse, EmailDeliveryStatusResponse, FlaggedAppUsers, ItemsResponse, ListResult, MfaEnrollResponse, MigrationInput, MigrationSyncResponse, ModerateRequest, ModerateResponse, ModerationOutcomeRequest, ModerationOutcomeResponse, MyRestrictions, OwnerAccepted, OwnerAudience, OwnerIssue, OwnerPage, OwnerSubscriber, PutOwnerAudience, ResolveReviewRequest, ResolveReviewResponse, RestrictionScope, ReviewQueuePage, ReviewQueueQuery, SubscriberQuery, SuspensionState, TrackEventsResponse, TransactionalEmailRequest, TrustActionPage, TrustDecisionPage, TrustDecisionQuery, UpdateMeRequest, WrongDecisionRequest, WrongDecisionResponse } from './models/index.js';
 
 /** Helpers bound to one organisation (`client.org(id)`). */
 export class ScopedOrgClient {
@@ -33,6 +33,11 @@ export class ScopedAppClient {
   /** App-user auth of one auth collection (`users` by default). */
   auth(collection = 'users'): ScopedAppAuthClient {
     return new ScopedAppAuthClient(this.client, this.orgId, this.appId, collection);
+  }
+
+  /** Content types, entries, media and delivery of this app. */
+  content(): ScopedContentClient {
+    return new ScopedContentClient(this.client, this.orgId, this.appId);
   }
 
   /** Records of one collection. */
@@ -426,6 +431,263 @@ export class ScopedAppAuthClient {
    */
   async eraseAccount(erasureToken: string): Promise<AccountErased> {
     return this.client.appAuth.appEraseAccount(this.orgId, this.appId, this.collection, erasureToken);
+  }
+}
+
+/**
+ * Content-management helpers bound to an organization and application.
+ */
+export class ScopedContentClient {
+  constructor(
+    private readonly client: CopepodClient,
+    readonly orgId: string,
+    readonly appId: string,
+  ) {}
+
+  /**
+   * List the app's content types.
+   */
+  async listTypes(): Promise<ItemsResponse<ContentTypeSummary>> {
+    return this.client.content.listContentTypes(this.orgId, this.appId);
+  }
+
+  /**
+   * Read one content type. See `content.getContentType`.
+   */
+  async getType(typeName: string): Promise<ContentTypeInfo> {
+    return this.client.content.getContentType(this.orgId, this.appId, typeName);
+  }
+
+  /**
+   * Create or change a content type. See `content.putContentType`.
+   */
+  async putType(typeName: string, input: ContentTypeInput, dryRun: boolean): Promise<ContentTypePutResult> {
+    return this.client.content.putContentType(this.orgId, this.appId, typeName, input, dryRun);
+  }
+
+  /**
+   * Take a type back from code. See `content.manageContentTypeHere`.
+   */
+  async manageTypeHere(typeName: string): Promise<ContentTypeInfo> {
+    return this.client.content.manageContentTypeHere(this.orgId, this.appId, typeName);
+  }
+
+  /**
+   * Delete an empty type. See `content.deleteContentType`.
+   */
+  async deleteType(typeName: string): Promise<void> {
+    return this.client.content.deleteContentType(this.orgId, this.appId, typeName);
+  }
+
+  /**
+   * List the entries of a type. See `content.listContentEntries`.
+   */
+  async listEntries(typeName: string, query: ContentEntriesQuery = {}): Promise<ContentEntryList> {
+    return this.client.content.listContentEntries(this.orgId, this.appId, typeName, query);
+  }
+
+  /**
+   * Create a draft entry. See `content.createContentEntry`.
+   */
+  async createEntry(typeName: string, data: JsonValue, idempotencyKey?: string | null): Promise<ContentEntry> {
+    return this.client.content.createContentEntry(this.orgId, this.appId, typeName, data, idempotencyKey);
+  }
+
+  /**
+   * Read one entry. See `content.getContentEntry`.
+   */
+  async getEntry(entryId: string): Promise<ContentEntry> {
+    return this.client.content.getContentEntry(this.orgId, this.appId, entryId);
+  }
+
+  /**
+   * Save the whole draft of an entry. See `content.saveContentDraft`.
+   */
+  async saveDraft(entryId: string, rev: number, data: JsonValue): Promise<ContentEntry> {
+    return this.client.content.saveContentDraft(this.orgId, this.appId, entryId, rev, data);
+  }
+
+  /**
+   * Throw the draft away. See `contentVersions.discardContentDraft`.
+   */
+  async discardDraft(entryId: string, rev: number): Promise<ContentEntry> {
+    return this.client.contentVersions.discardContentDraft(this.orgId, this.appId, entryId, rev);
+  }
+
+  /**
+   * Publish now or later. See `contentVersions.publishContentEntry`.
+   */
+  async publish(entryId: string, request: ContentPublishRequest): Promise<ContentEntry> {
+    return this.client.contentVersions.publishContentEntry(this.orgId, this.appId, entryId, request);
+  }
+
+  /**
+   * Cancel a waiting publish or take-down. See `contentVersions.cancelContentSchedule`.
+   */
+  async cancelSchedule(entryId: string, rev: number): Promise<ContentEntry> {
+    return this.client.contentVersions.cancelContentSchedule(this.orgId, this.appId, entryId, rev);
+  }
+
+  /**
+   * Take an entry off the website. See `contentVersions.unpublishContentEntry`.
+   */
+  async unpublish(entryId: string, rev: number, at: string | null = null): Promise<ContentEntry> {
+    return this.client.contentVersions.unpublishContentEntry(this.orgId, this.appId, entryId, rev, at);
+  }
+
+  /**
+   * Copy an entry as a new draft. See `contentVersions.duplicateContentEntry`.
+   */
+  async duplicate(entryId: string): Promise<ContentEntry> {
+    return this.client.contentVersions.duplicateContentEntry(this.orgId, this.appId, entryId);
+  }
+
+  /**
+   * Delete an entry that is not live. See `contentVersions.deleteContentEntry`.
+   */
+  async deleteEntry(entryId: string, rev: number): Promise<void> {
+    return this.client.contentVersions.deleteContentEntry(this.orgId, this.appId, entryId, rev);
+  }
+
+  /**
+   * List the published versions. See `contentVersions.listContentVersions`.
+   */
+  async listVersions(entryId: string): Promise<ItemsResponse<ContentVersionSummary>> {
+    return this.client.contentVersions.listContentVersions(this.orgId, this.appId, entryId);
+  }
+
+  /**
+   * Read one version. See `contentVersions.getContentVersion`.
+   */
+  async getVersion(entryId: string, version: number): Promise<ContentVersion> {
+    return this.client.contentVersions.getContentVersion(this.orgId, this.appId, entryId, version);
+  }
+
+  /**
+   * Copy a version into the draft. See `contentVersions.restoreContentVersion`.
+   */
+  async restoreVersion(entryId: string, version: number, rev: number): Promise<ContentEntry> {
+    return this.client.contentVersions.restoreContentVersion(this.orgId, this.appId, entryId, version, rev);
+  }
+
+  /**
+   * List the media library. See `contentMedia.listContentMedia`.
+   */
+  async listMedia(query: ContentMediaQuery = {}): Promise<ContentMediaList> {
+    return this.client.contentMedia.listContentMedia(this.orgId, this.appId, query);
+  }
+
+  /**
+   * Upload a picture or PDF. See `contentMedia.uploadContentMedia`.
+   */
+  async uploadMedia(bytes: Blob | ArrayBuffer | Uint8Array<ArrayBuffer>, filename: string, mime: string, alt?: string | null, caption?: string | null): Promise<ContentMedia> {
+    return this.client.contentMedia.uploadContentMedia(this.orgId, this.appId, bytes, filename, mime, alt, caption);
+  }
+
+  /**
+   * Read one file and where it is used. See `contentMedia.getContentMedia`.
+   */
+  async getMedia(mediaId: string): Promise<ContentMediaDetail> {
+    return this.client.contentMedia.getContentMedia(this.orgId, this.appId, mediaId);
+  }
+
+  /**
+   * Change the description or caption. See `contentMedia.updateContentMedia`.
+   */
+  async updateMedia(mediaId: string, update: ContentMediaUpdate): Promise<ContentMedia> {
+    return this.client.contentMedia.updateContentMedia(this.orgId, this.appId, mediaId, update);
+  }
+
+  /**
+   * Replace the file. See `contentMedia.replaceContentMediaFile`.
+   */
+  async replaceMediaFile(mediaId: string, bytes: Blob | ArrayBuffer | Uint8Array<ArrayBuffer>, filename: string, mime: string): Promise<ContentMedia> {
+    return this.client.contentMedia.replaceContentMediaFile(this.orgId, this.appId, mediaId, bytes, filename, mime);
+  }
+
+  /**
+   * Delete an unused file. See `contentMedia.deleteContentMedia`.
+   */
+  async deleteMedia(mediaId: string): Promise<void> {
+    return this.client.contentMedia.deleteContentMedia(this.orgId, this.appId, mediaId);
+  }
+
+  /**
+   * The bytes of a file. See `contentMedia.viewContentMedia`.
+   */
+  async viewMedia(mediaId: string, width?: number | null): Promise<Uint8Array> {
+    return this.client.contentMedia.viewContentMedia(this.orgId, this.appId, mediaId, width);
+  }
+
+  /**
+   * Read the website settings. See `content.getContentSettings`.
+   */
+  async settings(): Promise<ContentSettings> {
+    return this.client.content.getContentSettings(this.orgId, this.appId);
+  }
+
+  /**
+   * Save the website settings. See `content.putContentSettings`.
+   */
+  async putSettings(update: ContentSettingsUpdate): Promise<ContentSettings> {
+    return this.client.content.putContentSettings(this.orgId, this.appId, update);
+  }
+
+  /**
+   * Send a test event to the website. See `content.testContentWebhook`.
+   */
+  async testWebhook(): Promise<ContentWebhookTest> {
+    return this.client.content.testContentWebhook(this.orgId, this.appId);
+  }
+
+  /**
+   * Mint a preview token for one entry. See `contentDelivery.createContentPreviewToken`.
+   */
+  async previewToken(entryId: string): Promise<ContentPreviewToken> {
+    return this.client.contentDelivery.createContentPreviewToken(this.orgId, this.appId, entryId);
+  }
+
+  /**
+   * Live entries of a type. See `contentDelivery.listDeliveryEntries`.
+   */
+  async deliveryList(typeName: string, query: ContentDeliveryQuery = {}): Promise<ListResult<ContentDeliveryEntry>> {
+    return this.client.contentDelivery.listDeliveryEntries(this.orgId, this.appId, typeName, query);
+  }
+
+  /**
+   * One live entry by slug. See `contentDelivery.getDeliveryEntry`.
+   */
+  async deliveryGet(typeName: string, slug: string, options: ContentDeliveryOptions = {}): Promise<ContentDeliveryEntry> {
+    return this.client.contentDelivery.getDeliveryEntry(this.orgId, this.appId, typeName, slug, options);
+  }
+
+  /**
+   * The entry of a single page. See `contentDelivery.getDeliverySingle`.
+   */
+  async deliverySingle(typeName: string, options: ContentDeliveryOptions = {}): Promise<ContentDeliveryEntry> {
+    return this.client.contentDelivery.getDeliverySingle(this.orgId, this.appId, typeName, options);
+  }
+
+  /**
+   * Every live address. See `contentDelivery.getDeliverySitemap`.
+   */
+  async sitemap(): Promise<ItemsResponse<ContentSitemapItem>> {
+    return this.client.contentDelivery.getDeliverySitemap(this.orgId, this.appId);
+  }
+
+  /**
+   * The full URL of a delivery media path. See `contentDelivery.contentMediaUrl`.
+   */
+  mediaUrl(path: string): string {
+    return this.client.contentDelivery.contentMediaUrl(path);
+  }
+
+  /**
+   * Markdown with its media paths made absolute. See
+   * `contentDelivery.absoluteContentMedia`.
+   */
+  absoluteMedia(markdown: string): string {
+    return this.client.contentDelivery.absoluteContentMedia(markdown);
   }
 }
 

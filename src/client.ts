@@ -22,6 +22,10 @@ import { CacheApi } from './api/cache.js';
 import { CdnApi } from './api/cdn.js';
 import { ClusterApi } from './api/cluster.js';
 import { CollectionsApi } from './api/collections.js';
+import { ContentApi } from './api/content.js';
+import { ContentDeliveryApi } from './api/content_delivery.js';
+import { ContentMediaApi } from './api/content_media.js';
+import { ContentVersionsApi } from './api/content_versions.js';
 import { CreditPacksApi } from './api/credit_packs.js';
 import { CreditsApi } from './api/credits.js';
 import { DashboardApi } from './api/dashboard.js';
@@ -225,6 +229,26 @@ export class CopepodClient extends CopepodCore {
   /** `src/api/collections.rs` of the Rust SDK. */
   get collections(): CollectionsApi {
     return this.api('collections', () => new CollectionsApi(this));
+  }
+
+  /** `src/api/content.rs` of the Rust SDK. */
+  get content(): ContentApi {
+    return this.api('content', () => new ContentApi(this));
+  }
+
+  /** `src/api/content_delivery.rs` of the Rust SDK. */
+  get contentDelivery(): ContentDeliveryApi {
+    return this.api('content_delivery', () => new ContentDeliveryApi(this));
+  }
+
+  /** `src/api/content_media.rs` of the Rust SDK. */
+  get contentMedia(): ContentMediaApi {
+    return this.api('content_media', () => new ContentMediaApi(this));
+  }
+
+  /** `src/api/content_versions.rs` of the Rust SDK. */
+  get contentVersions(): ContentVersionsApi {
+    return this.api('content_versions', () => new ContentVersionsApi(this));
   }
 
   /** `src/api/credit_packs.rs` of the Rust SDK. */

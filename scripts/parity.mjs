@@ -140,6 +140,7 @@ const alternatives = [
   () => [placeholderString],
   () => 'user@example.test',
   () => 'https://example.test/x',
+  () => 'image/png',
   () => 1,
   () => true,
   () => new Uint8Array([1]),

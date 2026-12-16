@@ -29,6 +29,11 @@ export class ScopedAppClient {
     return new ScopedAppAuthClient(this.client, this.orgId, this.appId, collection);
   }
 
+  /** Content types, entries, media and delivery of this app. */
+  content(): ScopedContentClient {
+    return new ScopedContentClient(this.client, this.orgId, this.appId);
+  }
+
   /** Records of one collection. */
   records(collection: string): ScopedRecordCollectionClient {
     return new ScopedRecordCollectionClient(this.client, this.orgId, this.appId, collection);

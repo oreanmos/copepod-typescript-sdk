@@ -108,7 +108,7 @@ Analog's own docs are the reference for file locations, the API prefix and
 ## The whole API
 
 `CopepodClient` has one property per API area (`records`, `apps`, `billing`,
-`products`, `deployments`, `ai`, `trust`, `audience`, ... 71 in all), with the
+`products`, `deployments`, `ai`, `trust`, `audience`, ... 75 in all), with the
 same methods as the Rust SDK in camelCase and with explicit ids:
 
 ```ts
@@ -129,6 +129,15 @@ In server mode, `client.forUser(id)` sends `X-User-Id` for user-sharded
 collections, and `client.withDefaults({ orgId, appId, authCollection })`
 returns a view with other defaults; both share the transport.
 
+Content management has four of those areas: `content` (types, drafts and
+settings), `contentVersions` (publishing, schedules and history),
+`contentMedia` (the media library) and `contentDelivery` (published content and
+preview links). `client.app(org, app).content()` has all of them without the
+ids. A dashboard session is sent alone; otherwise the API key is sent, and only
+delivery works with neither. An app-user sign-in is never sent on content calls.
+Media URLs come back as paths; `contentMediaUrl` and `absoluteContentMedia` put
+the base URL in front of them.
+
 For the smallest browser bundle, skip `CopepodClient` and pair the core with
 just the API classes you need:
 
@@ -146,6 +155,9 @@ Every failure is a `CopepodError` with a `kind` (`api`, `network`, `auth`,
 server's `code`, `message` and `details`. Getters cover the server's codes:
 `isNotFound`, `isRateLimited` (with `retryAfterMs`), `isRevisionConflict`,
 `isOwnerMismatch`, `isMfaRequired`, `isRaftLeaderUnavailable`, and so on.
+Every content code has one too (`isContentNotFound`, `isContentSlugTaken`, ...),
+and `contentProblems`, `contentRevisionConflict` and `contentTypeChanges` read
+what those errors carry.
 Ids and other path segments are validated before any request, so a bad id
 cannot change the route.
 
@@ -159,7 +171,8 @@ a redirect to another origin.
 `@oreanmos/copepod-sdk/testing` is an in-process Copepod for tests and local
 development, ported from the Dart SDK's `FakeCopepod`: records with the server's
 filter language, collection rules, owner fields, revisions, user shards, API-key
-scopes, and app-user sign-in (password, magic link, refresh rotation).
+scopes, app-user sign-in (password, magic link, refresh rotation), and content
+types, drafts, publishing now, media uploads and delivery (`server.content`).
 
 ```ts
 import { FakeCopepod } from '@oreanmos/copepod-sdk/testing';

@@ -9,6 +9,9 @@ import type {
   AiPausedForReview,
   CheckoutPending,
   CreditsExhausted,
+  ContentProblem,
+  ContentRevisionConflict,
+  ContentTypeChange,
   RevisionConflict,
   RolloutCapacityDetails,
 } from '../models/index.js';
@@ -221,6 +224,90 @@ export const MFA_REQUIRED_CODE = 'mfa_required';
 /** 422 on a record update: an immutable field was changed. (Dart SDK) */
 export const IMMUTABLE_FIELD_CODE = 'immutable_field';
 
+// Content management (reference.md §11)
+/** 400: `filter`, `sort`, `fields` or `expand` names an unknown field, or a query value or `Idempotency-Key` is refused; `details.parameter` names it. */
+export const CONTENT_BAD_QUERY_CODE = 'content_bad_query';
+/** 400 on a type write: the definition breaks a rule; `details.problems` lists them. */
+export const CONTENT_BAD_TYPE_CODE = 'content_bad_type';
+/** 400 on a settings write: a value breaks a rule; `details.field` names the setting. 409 on a webhook test without a webhook. */
+export const CONTENT_BAD_SETTINGS_CODE = 'content_bad_settings';
+/** 401 on delivery: the preview token is altered, expired, for another app, or the caller may not preview. */
+export const CONTENT_PREVIEW_INVALID_CODE = 'content_preview_invalid';
+/** 404 on delivery: nothing visible to this caller. */
+export const CONTENT_NOT_FOUND_CODE = 'content_not_found';
+/** 404 on an admin route: unknown content type. */
+export const CONTENT_TYPE_NOT_FOUND_CODE = 'content_type_not_found';
+/** 404 on an admin route: unknown entry, or unknown version of an entry. */
+export const CONTENT_ENTRY_NOT_FOUND_CODE = 'content_entry_not_found';
+/** 404 on an admin route: unknown media. */
+export const CONTENT_MEDIA_NOT_FOUND_CODE = 'content_media_not_found';
+/** 409 on a write with a stale `rev` (`rev`, `updated`, `updated_by_name`). */
+export const CONTENT_REVISION_CONFLICT_CODE = 'content_revision_conflict';
+/** 409 on changing an entry that has a schedule (`action`, `at`). */
+export const CONTENT_SCHEDULED_CODE = 'content_scheduled';
+/** 409 on publish: another entry has the slug (`slug`, `entry_id`). */
+export const CONTENT_SLUG_TAKEN_CODE = 'content_slug_taken';
+/** 409 on publishing a live entry that has no draft. */
+export const CONTENT_NOTHING_TO_PUBLISH_CODE = 'content_nothing_to_publish';
+/** 409 on discarding the draft of a never-published entry (delete it instead). */
+export const CONTENT_NEVER_PUBLISHED_CODE = 'content_never_published';
+/** 409 on deleting a live entry (take it down first). */
+export const CONTENT_ENTRY_LIVE_CODE = 'content_entry_live';
+/** 409 on creating a second entry of a single page. */
+export const CONTENT_SINGLE_EXISTS_CODE = 'content_single_exists';
+/** 409 on deleting a type that has entries (`entries`). */
+export const CONTENT_TYPE_IN_USE_CODE = 'content_type_in_use';
+/** 409 on a type write that would empty values without `allow_destructive` (`changes`). */
+export const CONTENT_TYPE_DESTRUCTIVE_CODE = 'content_type_destructive';
+/** 409 on a dashboard-style write of a type that is defined in code. */
+export const CONTENT_TYPE_MANAGED_BY_CODE_CODE = 'content_type_managed_by_code';
+/** 409 on a records, import or collection route that touches a content collection (`collection`). */
+export const CONTENT_MANAGED_CODE = 'content_managed';
+/** 409 on deleting media that entries use (`used_in`). */
+export const CONTENT_MEDIA_IN_USE_CODE = 'content_media_in_use';
+/** 409 on a preview token when no website address is set. */
+export const CONTENT_NO_SITE_URL_CODE = 'content_no_site_url';
+/** 413: a draft over 1 MB or a media file over 25 MB (`limit`). */
+export const CONTENT_TOO_LARGE_CODE = 'content_too_large';
+/** 415: the file type is not allowed (`mime`). */
+export const CONTENT_MEDIA_TYPE_CODE = 'content_media_type';
+/** 422 on publish or schedule: the entry has problems (`problems`). */
+export const CONTENT_INVALID_CODE = 'content_invalid';
+/** 503: the cluster is in the middle of an upgrade; retry later. */
+export const CONTENT_UPGRADING_CODE = 'content_upgrading';
+
+/**
+ * Content codes keep the body's inner `details` object (reference §11). A list,
+ * not a `content_` prefix test: `content_rejected` belongs to trust and safety.
+ */
+const CONTENT_DETAIL_CODES = new Set([
+  CONTENT_BAD_QUERY_CODE,
+  CONTENT_BAD_TYPE_CODE,
+  CONTENT_BAD_SETTINGS_CODE,
+  CONTENT_PREVIEW_INVALID_CODE,
+  CONTENT_NOT_FOUND_CODE,
+  CONTENT_TYPE_NOT_FOUND_CODE,
+  CONTENT_ENTRY_NOT_FOUND_CODE,
+  CONTENT_MEDIA_NOT_FOUND_CODE,
+  CONTENT_REVISION_CONFLICT_CODE,
+  CONTENT_SCHEDULED_CODE,
+  CONTENT_SLUG_TAKEN_CODE,
+  CONTENT_NOTHING_TO_PUBLISH_CODE,
+  CONTENT_NEVER_PUBLISHED_CODE,
+  CONTENT_ENTRY_LIVE_CODE,
+  CONTENT_SINGLE_EXISTS_CODE,
+  CONTENT_TYPE_IN_USE_CODE,
+  CONTENT_TYPE_DESTRUCTIVE_CODE,
+  CONTENT_TYPE_MANAGED_BY_CODE_CODE,
+  CONTENT_MANAGED_CODE,
+  CONTENT_MEDIA_IN_USE_CODE,
+  CONTENT_NO_SITE_URL_CODE,
+  CONTENT_TOO_LARGE_CODE,
+  CONTENT_MEDIA_TYPE_CODE,
+  CONTENT_INVALID_CODE,
+  CONTENT_UPGRADING_CODE,
+]);
+
 const MEDIA_CODES = new Set([
   UNSUPPORTED_MEDIA_TYPE_CODE,
   MEDIA_TOO_LARGE_CODE,
@@ -288,7 +375,7 @@ export class CopepodError extends Error {
   readonly body: JsonValue | undefined;
   /**
    * Structured details, as `api_details()` in Rust: the `details` object of a
-   * rollout conflict, or the whole body for the codes whose fields sit at the
+   * rollout conflict or a content error, or the whole body for the codes whose fields sit at the
    * top level (`checkout_pending`, `revision_conflict`, `credits_exhausted`,
    * `identity_conflict`, ...). Undefined for other errors.
    */
@@ -347,6 +434,9 @@ export class CopepodError extends Error {
     let details: JsonValue | undefined;
     if (isJsonObject(parsed) && code) {
       if (code === ROLLOUT_NEEDS_OUTAGE_CODE || code === ROLLOUT_NEEDS_CAPACITY_CODE) {
+        details = parsed.details ?? undefined;
+        if (details === null) details = undefined;
+      } else if (CONTENT_DETAIL_CODES.has(code)) {
         details = parsed.details ?? undefined;
         if (details === null) details = undefined;
       } else if (BODY_DETAIL_CODES.has(code)) {
@@ -660,6 +750,105 @@ export class CopepodError extends Error {
   get productInvalidField(): string | null {
     if (!this.has(PRODUCT_INVALID_CODE) || !isJsonObject(this.details)) return null;
     return typeof this.details.field === 'string' ? this.details.field : null;
+  }
+
+  // -- content management (Rust src/error/content.rs)
+  get isContentBadQuery(): boolean {
+    return this.has(CONTENT_BAD_QUERY_CODE);
+  }
+  get isContentBadType(): boolean {
+    return this.has(CONTENT_BAD_TYPE_CODE);
+  }
+  get isContentBadSettings(): boolean {
+    return this.has(CONTENT_BAD_SETTINGS_CODE);
+  }
+  get isContentPreviewInvalid(): boolean {
+    return this.has(CONTENT_PREVIEW_INVALID_CODE);
+  }
+  get isContentNotFound(): boolean {
+    return this.has(CONTENT_NOT_FOUND_CODE);
+  }
+  get isContentTypeNotFound(): boolean {
+    return this.has(CONTENT_TYPE_NOT_FOUND_CODE);
+  }
+  get isContentEntryNotFound(): boolean {
+    return this.has(CONTENT_ENTRY_NOT_FOUND_CODE);
+  }
+  get isContentMediaNotFound(): boolean {
+    return this.has(CONTENT_MEDIA_NOT_FOUND_CODE);
+  }
+  get isContentRevisionConflict(): boolean {
+    return this.has(CONTENT_REVISION_CONFLICT_CODE);
+  }
+  get isContentScheduled(): boolean {
+    return this.has(CONTENT_SCHEDULED_CODE);
+  }
+  get isContentSlugTaken(): boolean {
+    return this.has(CONTENT_SLUG_TAKEN_CODE);
+  }
+  get isContentNothingToPublish(): boolean {
+    return this.has(CONTENT_NOTHING_TO_PUBLISH_CODE);
+  }
+  get isContentNeverPublished(): boolean {
+    return this.has(CONTENT_NEVER_PUBLISHED_CODE);
+  }
+  get isContentEntryLive(): boolean {
+    return this.has(CONTENT_ENTRY_LIVE_CODE);
+  }
+  get isContentSingleExists(): boolean {
+    return this.has(CONTENT_SINGLE_EXISTS_CODE);
+  }
+  get isContentTypeInUse(): boolean {
+    return this.has(CONTENT_TYPE_IN_USE_CODE);
+  }
+  get isContentTypeDestructive(): boolean {
+    return this.has(CONTENT_TYPE_DESTRUCTIVE_CODE);
+  }
+  get isContentTypeManagedByCode(): boolean {
+    return this.has(CONTENT_TYPE_MANAGED_BY_CODE_CODE);
+  }
+  get isContentManaged(): boolean {
+    return this.has(CONTENT_MANAGED_CODE);
+  }
+  get isContentMediaInUse(): boolean {
+    return this.has(CONTENT_MEDIA_IN_USE_CODE);
+  }
+  get isContentNoSiteUrl(): boolean {
+    return this.has(CONTENT_NO_SITE_URL_CODE);
+  }
+  get isContentTooLarge(): boolean {
+    return this.has(CONTENT_TOO_LARGE_CODE);
+  }
+  get isContentMediaType(): boolean {
+    return this.has(CONTENT_MEDIA_TYPE_CODE);
+  }
+  get isContentInvalid(): boolean {
+    return this.has(CONTENT_INVALID_CODE);
+  }
+  get isContentUpgrading(): boolean {
+    return this.has(CONTENT_UPGRADING_CODE);
+  }
+  /** The problems of a 422 `content_invalid` or a 400 `content_bad_type`, else null. */
+  get contentProblems(): ContentProblem[] | null {
+    const d = this.details;
+    return (this.isContentInvalid || this.isContentBadType) && isJsonObject(d) && Array.isArray(d.problems)
+      ? (d.problems as unknown as ContentProblem[])
+      : null;
+  }
+  /** Who saved first, for a 409 `content_revision_conflict`. */
+  get contentRevisionConflict(): ContentRevisionConflict | null {
+    return this.detailsFor<ContentRevisionConflict>(CONTENT_REVISION_CONFLICT_CODE);
+  }
+  /** {@link contentRevisionConflict} under the Rust SDK's name. */
+  get contentRevisionConflictDetails(): ContentRevisionConflict | null {
+    return this.contentRevisionConflict;
+  }
+  /** The changes a 409 `content_type_destructive` refused. */
+  get contentTypeChanges(): ContentTypeChange[] | null {
+    const d = this.details;
+    return this.isContentTypeDestructive && isJsonObject(d) && Array.isArray(d.changes)
+      ? (d.changes as unknown as ContentTypeChange[])
+      : null;
   }
 
   private detailsFor<T>(code: string): T | null {
