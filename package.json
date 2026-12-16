@@ -1,0 +1,56 @@
+{
+  "name": "@oreanmos/copepod-sdk",
+  "version": "0.1.0",
+  "description": "TypeScript client for the Copepod API: browsers, Node, Deno, Bun and edge runtimes.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "parity": "node scripts/parity.mjs",
+    "check": "npm run typecheck && npm test && npm run build && npm run bundle-check && npm run parity",
+    "bundle-check": "node scripts/bundle-check/run.mjs",
+    "generate": "node scripts/port-rust/main.mjs ../copepod-rust-sdk --write && node scripts/port-rust/client.mjs ../copepod-rust-sdk"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oreanmos/copepod-ts-sdk.git"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.7",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.0"
+  },
+  "keywords": [
+    "copepod",
+    "sdk",
+    "analog",
+    "jamstack",
+    "fetch",
+    "edge"
+  ]
+}

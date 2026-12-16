@@ -1,0 +1,202 @@
+# Copepod TypeScript SDK
+
+A typed client for the Copepod API that runs anywhere `fetch` does: browsers,
+Node 18+, Deno, Bun and edge runtimes. It has no runtime dependencies, is
+tree-shakeable (`sideEffects: false`), and covers the same API as the Rust SDK
+(`copepod-rust-sdk`) and the Dart SDK (`copepod-dart-sdk`). See
+[Parity](#parity) for how that is checked.
+
+It was written with static and JAMstack sites in mind, Analog.js in
+particular: build-time data loading, server routes, and pages in the browser.
+
+```sh
+npm install @oreanmos/copepod-sdk
+```
+
+## Two ways to sign in
+
+| Where the code runs | Credential | How |
+| --- | --- | --- |
+| Build time, server routes, edge functions | API key (server secret) | `new CopepodClient({ baseUrl, apiKey })` |
+| The browser | An app user's own session | `client.auth.loginWithPassword(...)`, magic links, `register(...)` |
+
+The client never sends a bearer token and an API key on the same request.
+**An API key is refused in a browser**: the constructor throws unless you pass
+`dangerouslyAllowBrowser: true`. Keep keys in server-only environment
+variables and call Copepod from a server route instead. Tokens are always sent
+as headers, never in URLs (realtime and AI streams use `fetch` streaming, not
+`EventSource`).
+
+## Browser: app users
+
+```ts
+import { CopepodClient, WebStorageTokenStore, Filter } from '@oreanmos/copepod-sdk';
+
+export const copepod = new CopepodClient({
+  baseUrl: 'https://copepod.example.com',
+  orgId: 'my-org',
+  appId: 'my-app',
+  // keep the session across reloads; omit for memory only
+  tokenStore: new WebStorageTokenStore(localStorage),
+});
+
+await copepod.auth.loginWithPassword('ada@example.com', 'correct horse');
+// or: await copepod.auth.requestMagicLink(email, { linkBase: 'https://site.example/auth' })
+//     then on the link's page: await copepod.auth.verifyMagicLink(token)
+
+const notes = copepod.collection('notes');
+await notes.create({ title: 'Hello' });
+const page = await notes.list({ filter: Filter.eq('done', false), sort: ['-created'] });
+for await (const n of notes.listAll({ perPage: 200 })) console.log(n.title);
+```
+
+The session refreshes itself: shortly before the token expires, and once on a
+401 (a single refresh shared by concurrent requests). A refused refresh ends
+the session; `onSessionChange` tells you when that happens.
+
+`loginWithPassword` throws an `auth` error with code `mfa_required` when the
+account has a second factor: pass `error.mfaToken` and the user's code to
+`copepod.auth.verifyMfa(...)`.
+
+## Analog.js
+
+### Build-time and server-side page data
+
+Data loaded in a page's `.server.ts` `load` runs on the server (and at build
+time for prerendered routes), so it can use an API key:
+
+```ts
+// src/app/pages/blog/index.server.ts
+import type { PageServerLoad } from '@analogjs/router';
+import { CopepodClient, Filter } from '@oreanmos/copepod-sdk';
+
+const copepod = new CopepodClient({
+  baseUrl: process.env['COPEPOD_URL']!,
+  apiKey: process.env['COPEPOD_API_KEY']!, // server-only env var
+  orgId: 'my-org',
+  appId: 'my-app',
+});
+
+export const load = async ({}: PageServerLoad) => {
+  const posts = await copepod.collection('posts').list({ filter: Filter.eq('published', true), sort: ['-created'] });
+  return { posts: posts.items };
+};
+```
+
+### Server routes
+
+```ts
+// src/server/routes/api/v1/subscribe.post.ts
+import { defineEventHandler, readBody } from 'h3';
+import { CopepodClient } from '@oreanmos/copepod-sdk';
+
+const copepod = new CopepodClient({ baseUrl: process.env['COPEPOD_URL']!, apiKey: process.env['COPEPOD_API_KEY']! });
+
+export default defineEventHandler(async (event) => {
+  const { email } = await readBody<{ email: string }>(event);
+  return copepod.audience.createLead('my-org', 'my-app', {
+    list_key: 'newsletter',
+    email,
+    consent_text: 'Send me the monthly newsletter.',
+  });
+});
+```
+
+Analog's own docs are the reference for file locations, the API prefix and
+`load` typing; they have changed between versions.
+
+## The whole API
+
+`CopepodClient` has one property per API area (`records`, `apps`, `billing`,
+`products`, `deployments`, `ai`, `trust`, `audience`, ... 71 in all), with the
+same methods as the Rust SDK in camelCase and with explicit ids:
+
+```ts
+const app = await client.apps.getApp('my-org', 'my-app');
+await client.products.purchaseProduct('my-org', 'my-app', 'users', 'pro', crypto.randomUUID(), { redirect_url: 'https://site.example/thanks' });
+```
+
+Scoped helpers fill in the ids:
+
+```ts
+const app = client.app('my-org', 'my-app');
+const recent = await app.records('posts').query().filter('published = true').sort('-created').perPage(10).list();
+const events = await client.records.subscribeWithOptions('my-org', 'my-app', { collections: ['posts'], actions: ['create'] });
+for await (const e of events) console.log(e.action, e.record);
+```
+
+In server mode, `client.forUser(id)` sends `X-User-Id` for user-sharded
+collections, and `client.withDefaults({ orgId, appId, authCollection })`
+returns a view with other defaults; both share the transport.
+
+For the smallest browser bundle, skip `CopepodClient` and pair the core with
+just the API classes you need:
+
+```ts
+import { CopepodCore, RecordsApi } from '@oreanmos/copepod-sdk';
+const records = new RecordsApi(new CopepodCore({ baseUrl, token }));
+```
+
+(About 8 KB gzipped, against about 30 KB for the full client; `npm run bundle-check`.)
+
+## Errors
+
+Every failure is a `CopepodError` with a `kind` (`api`, `network`, `auth`,
+`invalid_argument`, `decode`, `sse`, `io`, `state`), and for `api` the HTTP `status`, the
+server's `code`, `message` and `details`. Getters cover the server's codes:
+`isNotFound`, `isRateLimited` (with `retryAfterMs`), `isRevisionConflict`,
+`isOwnerMismatch`, `isMfaRequired`, `isRaftLeaderUnavailable`, and so on.
+Ids and other path segments are validated before any request, so a bad id
+cannot change the route.
+
+GET requests and POSTs that carry an idempotency key are retried on no answer,
+429 and 5xx (three attempts, exponential backoff with jitter, honouring
+`Retry-After`). Configure with `retry` and `timeoutMs`. Credentials never follow
+a redirect to another origin.
+
+## Testing
+
+`@oreanmos/copepod-sdk/testing` is an in-process Copepod for tests and local
+development, ported from the Dart SDK's `FakeCopepod`: records with the server's
+filter language, collection rules, owner fields, revisions, user shards, API-key
+scopes, and app-user sign-in (password, magic link, refresh rotation).
+
+```ts
+import { FakeCopepod } from '@oreanmos/copepod-sdk/testing';
+
+const server = new FakeCopepod();
+server.addCollection({ name: 'users', type: 'auth' });
+server.addCollection({ name: 'notes', schema: [{ name: 'title', type: 'text' }], rules: { list: '', view: '', create: '' } });
+const client = new CopepodClient({ baseUrl: 'http://copepod.test', orgId: 'org1', appId: 'app1', fetch: server.fetch });
+```
+
+## Parity
+
+Most of `src/models` and `src/api` is generated from the Rust SDK
+(`npm run generate`, with hand-written overrides in `scripts/port-rust/manual`).
+`npm run parity` then checks:
+
+- every public Rust method and every public Dart API method has a TypeScript
+  counterpart (renamed ones are listed and verified in `scripts/parity.mjs`);
+- every SDK method, called against a recording transport, hits a route in the
+  server's surface OpenAPI.
+
+Where the Rust SDK calls a route the server does not serve, this SDK follows
+the server (as the Dart SDK does): app users under `app-users`, the action
+matrix under `action-matrix`, `DELETE logs/cleanup?days=`, `PATCH settings`,
+and MFA enrolment through `mfa/enroll` and `mfa/confirm-enroll`.
+
+## Development
+
+```sh
+npm install
+npm run check   # typecheck, tests, build, bundle check, parity report
+```
+
+`npm run generate` and `npm run parity` expect `copepod-rust-sdk`,
+`copepod-dart-sdk` and a Copepod server checkout next to this folder (paths can
+be passed as flags).
+
+## License
+
+MIT
