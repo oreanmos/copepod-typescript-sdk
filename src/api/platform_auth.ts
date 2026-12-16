@@ -1,0 +1,139 @@
+// Generated from copepod-rust-sdk src/api/platform_auth.rs by scripts/port-rust; hand-written parts live in
+// scripts/port-rust/manual/platform_auth.ts. Edit those, not this file.
+import type { CopepodCore } from '../core/client.js';
+import { CopepodError } from '../core/errors.js';
+import type { JsonValue } from '../core/json.js';
+import type { AuthResponse } from '../models/index.js';
+
+const PLATFORM = { kind: 'platform' } as const;
+
+export class PlatformAuthApi {
+  constructor(private readonly c: CopepodCore) {}
+
+  /**
+   * Log in with email and password. Stores tokens automatically.
+   */
+  async login(email: string, password: string): Promise<AuthResponse> {
+    const resp = await this.c.json<AuthResponse>({ method: 'POST', path: 'api/platform/auth/login', json: { email, password }, auth: 'none' });
+    await this.c.adoptAuthResponse(resp, PLATFORM);
+    return resp;
+  }
+
+  /**
+   * Refresh the current access token using the stored refresh token.
+   */
+  async refresh(): Promise<AuthResponse> {
+    const session = await this.c.getSession();
+    if (!session) throw CopepodError.auth('No token to refresh');
+    const resp = await this.c.json<AuthResponse>({
+      method: 'POST',
+      path: 'api/platform/auth/refresh',
+      json: { refresh_token: session.refreshToken ?? '' },
+      auth: 'none',
+      allowRefresh: false,
+    });
+    await this.c.adoptAuthResponse(resp, PLATFORM);
+    return resp;
+  }
+
+  /**
+   * Log out and clear the token store.
+   */
+  async logout(): Promise<void> {
+    try {
+      await this.c.postEmpty('api/platform/auth/logout', {});
+    } catch {
+      // signing out locally matters more than the server's answer
+    }
+    await this.c.clearSession();
+  }
+
+  /**
+   * Verify an MFA code during login.
+   */
+  async mfaVerify(mfaToken: string, code: string): Promise<AuthResponse> {
+    const resp = await this.c.json<AuthResponse>({ method: 'POST', path: 'api/platform/auth/mfa/verify', json: { mfa_token: mfaToken, code }, auth: 'none' });
+    await this.c.adoptAuthResponse(resp, PLATFORM);
+    return resp;
+  }
+
+  /**
+   * Start MFA setup (returns provisioning URI, secret, etc.).
+   */
+  /**
+   * @deprecated The server has no `auth/mfa/setup` (the Rust SDK's route
+   * answers 404); this calls {@link mfaEnroll}, as the Dart SDK does.
+   */
+  async mfaSetup(): Promise<JsonValue> {
+    return this.mfaEnroll();
+  }
+
+  /**
+   * Enable MFA with a TOTP code.
+   */
+  /**
+   * @deprecated The server has no `auth/mfa/enable` (the Rust SDK's route
+   * answers 404); this calls {@link mfaConfirmEnroll}, as the Dart SDK does.
+   */
+  async mfaEnable(code: string): Promise<void> {
+    await this.mfaConfirmEnroll(code);
+  }
+
+  /**
+   * Disable MFA with a TOTP code.
+   */
+  async mfaDisable(code: string): Promise<void> {
+    const body = { code: code };
+    return this.c.postEmpty('api/platform/auth/mfa/disable', body);
+  }
+
+  /**
+   * Use a recovery code for MFA during platform login.
+   */
+  async mfaRecovery(mfaToken: string, recoveryCode: string): Promise<AuthResponse> {
+    const resp = await this.c.json<AuthResponse>({
+      method: 'POST',
+      path: 'api/platform/auth/mfa/recovery',
+      json: { mfa_token: mfaToken, recovery_code: recoveryCode },
+      auth: 'none',
+    });
+    await this.c.adoptAuthResponse(resp, PLATFORM);
+    return resp;
+  }
+
+  /**
+   * Get the current authenticated user.
+   */
+  async getMe(): Promise<JsonValue> {
+    return this.c.get('api/platform/auth/me');
+  }
+
+  /**
+   * Check if initial setup has been completed.
+   */
+  async setupStatus(): Promise<JsonValue> {
+    return this.c.get('api/platform/auth/setup-status');
+  }
+
+  /**
+   * Perform initial platform setup (create first admin user).
+   */
+  async setup(body: object): Promise<AuthResponse> {
+    return this.c.post('api/platform/auth/setup', body);
+  }
+
+  /**
+   * Enroll in MFA (platform user).
+   */
+  async mfaEnroll(): Promise<JsonValue> {
+    return this.c.post('api/platform/auth/mfa/enroll', {  });
+  }
+
+  /**
+   * Confirm MFA enrollment (platform user).
+   */
+  async mfaConfirmEnroll(code: string): Promise<JsonValue> {
+    const body = { code: code };
+    return this.c.post('api/platform/auth/mfa/confirm-enroll', body);
+  }
+}
