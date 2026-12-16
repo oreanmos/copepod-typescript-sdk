@@ -22,6 +22,9 @@
     },
     "./package.json": "./package.json"
   },
+  "bin": {
+    "copepod": "./dist/cli/main.js"
+  },
   "files": [
     "dist",
     "README.md",

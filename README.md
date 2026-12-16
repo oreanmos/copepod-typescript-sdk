@@ -157,6 +157,42 @@ session), and `content.types.push([project], { dryRun: true })` lists what a
 change of the types would do. A push applies nothing when any change would empty
 stored values, unless `allowDestructive` is set.
 
+### The `copepod` command
+
+The SDK ships a small command that sends the types described in your website to
+the server, and writes the server's types back as code. Add two scripts to the
+website, with `tsx` as a dev dependency:
+
+```json
+{
+  "scripts": {
+    "content:push": "tsx --env-file=.env ./node_modules/@oreanmos/copepod-sdk/dist/cli/main.js content push --types ./src/content/index.ts",
+    "content:pull": "tsx --env-file=.env ./node_modules/@oreanmos/copepod-sdk/dist/cli/main.js content pull --out ./src/content/pulled.ts"
+  }
+}
+```
+
+Run it through your own `tsx`, never through `npx copepod`: `npx` may fetch a
+different package of the same name, and plain Node cannot load a `.ts` types
+file. `--env-file` needs Node 20.6 or newer.
+
+`.env` (keep it out of git) holds `COPEPOD_URL`, `COPEPOD_ORG_ID`,
+`COPEPOD_APP_ID` and `COPEPOD_CONTENT_KEY`: a key with the scopes
+`content:manage content:write`. There is no flag for the key. In CI it belongs in
+the secrets of the job that pushes, never in the website's build.
+
+`content:push` first runs a dry run and prints every change. `--dry-run` stops
+there. A change that would empty stored values (a removed field, a field with a
+new kind) is refused, and nothing at all is applied, unless you pass
+`--allow-destructive`. A pushed type is managed by code: the dashboard shows it
+read-only.
+
+`content:pull` writes the server's types as `defineContentType` code
+(`--type <name>` for some of them, `--force` to overwrite a file). It changes
+nothing on the server.
+
+Exit codes: 0 done, 1 refused or failed, 2 usage error.
+
 ## The whole API
 
 `CopepodClient` has one property per API area (`records`, `apps`, `billing`,
