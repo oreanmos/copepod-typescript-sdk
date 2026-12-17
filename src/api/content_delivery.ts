@@ -1,8 +1,9 @@
 // Generated from copepod-rust-sdk src/api/content_delivery.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/content_delivery.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
-import { checkContentPerPage, contentAuth, contentBase, deliveryAuth } from '../core/content.js';
+import { checkContentPerPage, contentAuth, contentBase, deliveryAuth, previewAuth } from '../core/content.js';
 import { CopepodError } from '../core/errors.js';
+import { redactSecrets } from '../core/redact.js';
 import { seg, validateSegment } from '../core/path.js';
 import type { ContentDeliveryEntry, ContentDeliveryOptions, ContentDeliveryQuery, ContentPreviewToken, ContentSitemapItem, ItemsResponse, ListResult } from '../models/index.js';
 
@@ -109,7 +110,7 @@ export class ContentDeliveryApi {
       path,
       query: { fields: names(options.fields), expand: names(options.expand) },
       headers: previewHeaders(options.preview_token),
-      auth: await deliveryAuth(this.c),
+      auth: await previewAuth(this.c, options.preview_token),
     });
   }
 
@@ -126,7 +127,7 @@ export class ContentDeliveryApi {
       path,
       query: { fields: names(options.fields), expand: names(options.expand) },
       headers: previewHeaders(options.preview_token),
-      auth: await deliveryAuth(this.c),
+      auth: await previewAuth(this.c, options.preview_token),
     });
   }
 
@@ -150,7 +151,8 @@ export class ContentDeliveryApi {
   async createContentPreviewToken(orgId: string, appId: string, entryId: string): Promise<ContentPreviewToken> {
     const path = `${contentBase(orgId, appId)}/preview-tokens`;
     validateSegment('entry_id', entryId);
-    return this.c.json({ method: 'POST', path, json: { entry_id: entryId }, auth: await contentAuth(this.c) });
+    const minted = await this.c.json<ContentPreviewToken>({ method: 'POST', path, json: { entry_id: entryId }, auth: await contentAuth(this.c) });
+    return redactSecrets(minted, ['token', 'url']);
   }
 
   /**

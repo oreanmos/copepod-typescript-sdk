@@ -470,8 +470,9 @@ export class CopepodCore {
         : null;
     // Outside browsers, credentials must not follow a redirect to another
     // origin; browsers already drop Authorization there and API keys are not
-    // used in browsers.
-    const manual = credentialed && !isBrowser();
+    // used in browsers. A preview token is a credential too, with or without
+    // a key.
+    const manual = (credentialed || headers.has('X-Content-Preview')) && !isBrowser();
     try {
       let target = url;
       let method: string = spec.method;

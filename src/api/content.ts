@@ -2,6 +2,7 @@
 // scripts/port-rust/manual/content.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
 import { checkContentPerPage, contentAuth, contentBase, contentEntryPath, contentTypePath, hasDashboardSession } from '../core/content.js';
+import { redactSecrets } from '../core/redact.js';
 import { CopepodError } from '../core/errors.js';
 import type { JsonValue } from '../core/json.js';
 import { validateIdempotencyKey } from '../core/validate.js';
@@ -140,7 +141,7 @@ export class ContentApi {
    */
   async getContentSettings(orgId: string, appId: string): Promise<ContentSettings> {
     const path = `${contentBase(orgId, appId)}/settings`;
-    return this.c.json({ method: 'GET', path, auth: await contentAuth(this.c) });
+    return redactSecrets(await this.c.json<ContentSettings>({ method: 'GET', path, auth: await contentAuth(this.c) }), ['webhook_secret']);
   }
 
   /**
@@ -151,7 +152,7 @@ export class ContentApi {
    */
   async putContentSettings(orgId: string, appId: string, update: ContentSettingsUpdate): Promise<ContentSettings> {
     const path = `${contentBase(orgId, appId)}/settings`;
-    return this.c.json({ method: 'PUT', path, json: update, auth: await contentAuth(this.c) });
+    return redactSecrets(await this.c.json<ContentSettings>({ method: 'PUT', path, json: update, auth: await contentAuth(this.c) }), ['webhook_secret']);
   }
 
   /**

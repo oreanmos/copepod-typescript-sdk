@@ -6,15 +6,21 @@ export interface Document {
   body: string;
 }
 
+/** A fence line: `---`, or `...` to close, with trailing spaces allowed (YAML and every site generator do). */
+const OPEN = /^---\s*$/;
+const CLOSE = /^(?:---|\.\.\.)\s*$/;
+
 /**
- * Front matter starts with `---` on the first line and ends at the next line
- * that is exactly `---`. It is read with YAML's core schema: no custom tags.
+ * Front matter starts with a `---` line (a byte order mark and trailing spaces are
+ * allowed) and ends at the next `---` or `...` line. A fence that is never closed is
+ * an error, so that no file is ever read as a post with a `draft: true` in its text.
+ * It is read with YAML's core schema: no custom tags.
  */
 export function splitFrontMatter(text: string): Document {
-  const lines = text.split(/\r?\n/);
-  if (lines[0] !== '---') return { data: {}, body: lines.join('\n') };
-  const end = lines.indexOf('---', 1);
-  if (end < 0) throw new Error('the front matter is not closed with a --- line');
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+  if (!OPEN.test(lines[0] ?? '')) return { data: {}, body: lines.join('\n') };
+  const end = lines.findIndex((line, i) => i > 0 && CLOSE.test(line));
+  if (end < 0) throw new Error('the front matter is not closed with a --- or ... line');
   let data: unknown;
   try {
     data = parse(lines.slice(1, end).join('\n'), { schema: 'core' }) ?? {};

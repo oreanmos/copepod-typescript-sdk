@@ -1,7 +1,7 @@
 // Local pictures and documents of the imported files: checked, uploaded once
 // each and remembered in the state file.
-import { createHash } from 'node:crypto';
-import { readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
+import { createHash, randomBytes } from 'node:crypto';
+import { readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { CopepodError } from '../core/errors.js';
 import type { ScopedContentClient } from '../scoped.js';
@@ -41,11 +41,21 @@ export async function loadState(file: string): Promise<ImportState> {
   throw new Error(`${file} is not a state file of this command. Move it away, or choose another with --state.`);
 }
 
-/** Written aside and renamed, so a crash leaves the old file or the new one. */
+/**
+ * Written aside and renamed, so a crash leaves the old file or the new one. The temporary
+ * name is random and must not exist (`wx`): a file or a link someone left at a guessable
+ * name is never written through.
+ */
 async function saveState(file: string, state: ImportState): Promise<void> {
   const target = path.resolve(file);
-  await writeFile(`${target}.tmp`, `${JSON.stringify(state, null, 2)}\n`);
-  await rename(`${target}.tmp`, target);
+  const temp = path.join(path.dirname(target), `.${path.basename(target)}.${randomBytes(8).toString('hex')}.tmp`);
+  try {
+    await writeFile(temp, `${JSON.stringify(state, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
+    await rename(temp, target);
+  } catch (e) {
+    await unlink(temp).catch(() => undefined);
+    throw e;
+  }
 }
 
 /** A target that names a file next to the Markdown, as a path; `null` for anything else. */

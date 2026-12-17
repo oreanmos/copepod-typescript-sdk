@@ -21,6 +21,9 @@ const TAKEN = [
   'var', 'void', 'while', 'with', 'yield',
 ];
 
+/** A type name as the server accepts it; the only thing from the server written as an identifier. */
+const TYPE_NAME = /^[a-z][a-z0-9_]{0,39}$/;
+
 const pad = (depth: number) => '  '.repeat(depth);
 const block = (lines: string[], depth: number) => `{\n${lines.map((l) => `${pad(depth + 1)}${l},\n`).join('')}${pad(depth)}}`;
 
@@ -78,14 +81,23 @@ function typeCode(type: ContentTypeInfo, constant: string, used: Set<string>): s
 }
 
 function constantName(name: string, taken: Set<string>): string {
+  checkTypeName(name);
   let constant = name;
   while (taken.has(constant) || TAKEN.includes(constant)) constant += 'Type';
   taken.add(constant);
   return constant;
 }
 
+/** Types are written as code: a name that is not a type name could be code of its own. */
+export function checkTypeName(name: unknown): asserts name is string {
+  if (typeof name !== 'string' || !TYPE_NAME.test(name)) {
+    throw CopepodError.invalidArgument("the server sent a type name that is not 1 to 40 lowercase letters, digits or '_' starting with a letter");
+  }
+}
+
 /** The whole file. `date` is `YYYY-MM-DD`. */
 export function typesSource(types: readonly ContentTypeInfo[], date: string): string {
+  for (const type of types) checkTypeName(type.name);
   const used = new Set(['defineContentType']);
   // A type that keeps its name keeps it: only clashing ones are renamed.
   const taken = new Set<string>();

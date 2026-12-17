@@ -72,3 +72,14 @@ export async function deliveryAuth(c: CopepodCore): Promise<AuthKind> {
   if (await hasDashboardSession(c)) return 'default';
   return c.hasApiKey ? 'apiKey' : 'none';
 }
+
+/**
+ * As {@link deliveryAuth} for a request that may carry a preview token. A token goes
+ * only with a key or a dashboard session: without either the server cannot accept it,
+ * and it would travel for nothing.
+ */
+export async function previewAuth(c: CopepodCore, token: string | null | undefined): Promise<AuthKind> {
+  const auth = await deliveryAuth(c);
+  if (token != null && auth === 'none') throw CopepodError.auth('A preview needs an API key or a dashboard sign-in.');
+  return auth;
+}

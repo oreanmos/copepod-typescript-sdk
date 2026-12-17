@@ -1,6 +1,7 @@
 // `copepod content pull`: the server's types as a TypeScript file.
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { CopepodError } from '../core/errors.js';
 import type { ScopedContentClient } from '../scoped.js';
 import { typesSource } from './codegen.js';
 
@@ -18,7 +19,12 @@ export async function pull(scoped: ScopedContentClient, flags: PullFlags, out: (
     return 0;
   }
   const types = [];
-  for (const name of names) types.push(await scoped.getType(name));
+  for (const name of names) {
+    const type = await scoped.getType(name);
+    // The answer is written as code under its own name: it must be the type that was asked for.
+    if (type.name !== name) throw CopepodError.invalidArgument('the server answered for another content type than the one asked for');
+    types.push(type);
+  }
   const file = path.resolve(flags.out);
   await mkdir(path.dirname(file), { recursive: true });
   try {

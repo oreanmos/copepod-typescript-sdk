@@ -1,5 +1,6 @@
 // @imports
-import { checkContentPerPage, contentAuth, contentBase, deliveryAuth } from '../core/content.js';
+import { checkContentPerPage, contentAuth, contentBase, deliveryAuth, previewAuth } from '../core/content.js';
+import { redactSecrets } from '../core/redact.js';
 // @top
 function deliveryPath(orgId: string, appId: string): string {
   return `${contentBase(orgId, appId)}/delivery`;
@@ -79,7 +80,7 @@ function isMediaPath(path: string): boolean {
       path,
       query: { fields: names(options.fields), expand: names(options.expand) },
       headers: previewHeaders(options.preview_token),
-      auth: await deliveryAuth(this.c),
+      auth: await previewAuth(this.c, options.preview_token),
     });
   }
 // @method getDeliverySingle
@@ -90,7 +91,7 @@ function isMediaPath(path: string): boolean {
       path,
       query: { fields: names(options.fields), expand: names(options.expand) },
       headers: previewHeaders(options.preview_token),
-      auth: await deliveryAuth(this.c),
+      auth: await previewAuth(this.c, options.preview_token),
     });
   }
 // @method getDeliverySitemap
@@ -102,7 +103,8 @@ function isMediaPath(path: string): boolean {
   async createContentPreviewToken(orgId: string, appId: string, entryId: string): Promise<ContentPreviewToken> {
     const path = `${contentBase(orgId, appId)}/preview-tokens`;
     validateSegment('entry_id', entryId);
-    return this.c.json({ method: 'POST', path, json: { entry_id: entryId }, auth: await contentAuth(this.c) });
+    const minted = await this.c.json<ContentPreviewToken>({ method: 'POST', path, json: { entry_id: entryId }, auth: await contentAuth(this.c) });
+    return redactSecrets(minted, ['token', 'url']);
   }
 // @method contentMediaUrl
   contentMediaUrl(path: string): string {

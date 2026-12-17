@@ -1,5 +1,6 @@
 // @imports
 import { contentAuth, contentBase, contentEntryPath, contentTypePath, checkContentPerPage, hasDashboardSession } from '../core/content.js';
+import { redactSecrets } from '../core/redact.js';
 // @method listContentTypes
   async listContentTypes(orgId: string, appId: string): Promise<ItemsResponse<ContentTypeSummary>> {
     const path = `${contentBase(orgId, appId)}/types`;
@@ -71,12 +72,12 @@ import { contentAuth, contentBase, contentEntryPath, contentTypePath, checkConte
 // @method getContentSettings
   async getContentSettings(orgId: string, appId: string): Promise<ContentSettings> {
     const path = `${contentBase(orgId, appId)}/settings`;
-    return this.c.json({ method: 'GET', path, auth: await contentAuth(this.c) });
+    return redactSecrets(await this.c.json<ContentSettings>({ method: 'GET', path, auth: await contentAuth(this.c) }), ['webhook_secret']);
   }
 // @method putContentSettings
   async putContentSettings(orgId: string, appId: string, update: ContentSettingsUpdate): Promise<ContentSettings> {
     const path = `${contentBase(orgId, appId)}/settings`;
-    return this.c.json({ method: 'PUT', path, json: update, auth: await contentAuth(this.c) });
+    return redactSecrets(await this.c.json<ContentSettings>({ method: 'PUT', path, json: update, auth: await contentAuth(this.c) }), ['webhook_secret']);
   }
 // @method testContentWebhook
   async testContentWebhook(orgId: string, appId: string): Promise<ContentWebhookTest> {

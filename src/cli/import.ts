@@ -177,6 +177,21 @@ async function publishDraft(run: Run, entry: ContentEntry): Promise<void> {
   run.totals.published++;
 }
 
+/**
+ * Whether the file says it is a draft: `true` or `yes` in any case, as a YAML boolean or as
+ * text. A value that is neither a yes nor a no is a draft too, with a warning, so that a
+ * misspelt `draft` never publishes the file.
+ */
+function isDraft(run: Run, file: MarkdownFile, value: unknown): boolean {
+  if (value === undefined || value === null || value === false) return false;
+  if (value === true) return true;
+  const word = typeof value === 'string' ? value.trim().toLowerCase() : null;
+  if (word === 'true' || word === 'yes') return true;
+  if (word === 'false' || word === 'no' || word === '') return false;
+  run.out(`warning ${file.name}: draft is not true or false; the file was kept as a draft`);
+  return true;
+}
+
 async function importFile(run: Run, file: MarkdownFile): Promise<void> {
   const bytes = await readFile(file.path);
   const { data: matter, body } = splitFrontMatter(new TextDecoder().decode(bytes));
@@ -193,7 +208,7 @@ async function importFile(run: Run, file: MarkdownFile): Promise<void> {
     return run.out(`${dryRun ? 'would skip' : 'skipped'} (exists) ${file.name}`);
   }
   const data = await draftOf(run, file, matter, body, slug);
-  const publish = run.flags.publish && matter.draft !== true && matter.draft !== 'true';
+  const publish = run.flags.publish && !isDraft(run, file, matter.draft);
   const done = existing === undefined ? 'created' : 'updated';
   if (dryRun) {
     run.totals[done]++;

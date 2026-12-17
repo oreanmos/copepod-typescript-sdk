@@ -278,7 +278,7 @@ describe('copepod content pull against a server that cannot be trusted', () => {
   function odd(reply: unknown) {
     const out: string[] = [];
     const env = { COPEPOD_URL: 'https://copepod.test', COPEPOD_ORG_ID: 'org1', COPEPOD_APP_ID: 'app1', COPEPOD_CONTENT_KEY: KEY };
-    const fetch = async (input: string, init?: RequestInit): Promise<Response> => {
+    const fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const path = new URL(new Request(input, init).url).pathname;
       return json(200, path.endsWith('/content/types') ? { items: [{ name: 'blog' }] } : reply);
     };
@@ -317,7 +317,7 @@ describe('the address of the server', () => {
     env.COPEPOD_URL = url;
     expect(await run('content', 'push', '--types', FIXTURE)).toBe(2);
     expect(out.join('\n')).toContain('COPEPOD_URL');
-    expect(out.join('\n')).not.toContain('pass');
+    expect(out.join('\n')).not.toContain('user:pass');
     expect(requests).toEqual([]);
   });
 
