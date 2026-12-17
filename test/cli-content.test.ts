@@ -4,8 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { typesSource } from '../src/cli/codegen.js';
 import { runCli } from '../src/cli/run.js';
 import { FakeCopepod } from '../src/testing/index.js';
+import { json } from './helpers.js';
 
 const KEY = 'push-key-secret';
 const FIXTURE = './test/fixtures/content-types.ts';
@@ -15,7 +17,7 @@ function setup() {
   const out: string[] = [];
   const requests: string[] = [];
   const env: Record<string, string | undefined> = {
-    COPEPOD_URL: 'http://copepod.test',
+    COPEPOD_URL: 'https://copepod.test',
     COPEPOD_ORG_ID: 'org1',
     COPEPOD_APP_ID: 'app1',
     COPEPOD_CONTENT_KEY: KEY,
@@ -265,5 +267,64 @@ describe('copepod content pull', () => {
     expect(await readFile(file, 'utf8')).toBe('mine');
     expect(await run('content', 'pull', '--out', file, '--force')).toBe(0);
     expect(await readFile(file, 'utf8')).toContain('defineContentType');
+  });
+});
+
+describe('copepod content pull against a server that cannot be trusted', () => {
+  const info = (name: string) => ({
+    name, label: 'Blog', kind: 'collection', public: true, review: false, managed_by: 'code', fields: [],
+  });
+  /** A server that lists `blog` and answers every type with `reply`. */
+  function odd(reply: unknown) {
+    const out: string[] = [];
+    const env = { COPEPOD_URL: 'https://copepod.test', COPEPOD_ORG_ID: 'org1', COPEPOD_APP_ID: 'app1', COPEPOD_CONTENT_KEY: KEY };
+    const fetch = async (input: string, init?: RequestInit): Promise<Response> => {
+      const path = new URL(new Request(input, init).url).pathname;
+      return json(200, path.endsWith('/content/types') ? { items: [{ name: 'blog' }] } : reply);
+    };
+    const io = { out: (s: string) => out.push(s), err: (s: string) => out.push(s), fetch };
+    return { out, run: (...argv: string[]) => runCli(argv, env, io) };
+  }
+
+  it('refuses an answer for another type than the one asked for, and writes nothing', async () => {
+    const file = path.join(dir, 'pulled.ts');
+    for (const name of ['other', 'blog"; process.exit(7); //']) {
+      const { run, out } = odd(info(name));
+      expect(await run('content', 'pull', '--out', file)).toBe(1);
+      expect(out.join('\n')).toContain('invalid_argument');
+      await expect(readFile(file, 'utf8')).rejects.toThrow();
+    }
+  });
+
+  it('never writes a type name that is not a type name', () => {
+    for (const name of ['blog"; evil(); //', 'Blog', '1blog', 'a-b', '', 'a'.repeat(41), 'blog\n']) {
+      expect(() => typesSource([info(name) as never], '2026-12-17'), name).toThrow(/type name/);
+    }
+    expect(typesSource([info('blog') as never], '2026-12-17')).toContain('defineContentType("blog"');
+  });
+});
+
+describe('the address of the server', () => {
+  it.each([
+    'http://copepod.example.com',
+    'ftp://copepod.example.com',
+    'copepod.example.com',
+    'http://localhost.example.com',
+    'http://127.0.0.1.example.com',
+    'http://user:pass@copepod.example.com',
+  ])('is refused when it is %s', async (url) => {
+    const { run, env, out, requests } = setup();
+    env.COPEPOD_URL = url;
+    expect(await run('content', 'push', '--types', FIXTURE)).toBe(2);
+    expect(out.join('\n')).toContain('COPEPOD_URL');
+    expect(out.join('\n')).not.toContain('pass');
+    expect(requests).toEqual([]);
+  });
+
+  it.each(['https://copepod.example.com', 'http://localhost:8080', 'http://127.0.0.1:8080', 'http://[::1]:8080'])('is accepted when it is %s', async (url) => {
+    const { run, env, out } = setup();
+    env.COPEPOD_URL = url;
+    await run('content', 'push', '--types', FIXTURE, '--dry-run');
+    expect(out.join('\n')).not.toContain('COPEPOD_URL');
   });
 });

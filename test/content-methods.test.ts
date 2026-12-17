@@ -1,5 +1,6 @@
 // One test per content method: method, path, query, body, headers, decoding;
 // then the credential rule and the client-side checks of the Rust SDK.
+import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { CopepodError, type CopepodClient } from '../src/index.js';
 import { client, json, type Seen } from './helpers.js';
@@ -330,5 +331,65 @@ describe('content errors', () => {
       expect(err.details).toEqual({ x: 1 });
     }
     expect(failure('content_rejected', { x: 1 }).details).toBeUndefined();
+  });
+});
+
+describe('secrets in what the SDK returns', () => {
+  const walk = (value: unknown) => [JSON.stringify(value), inspect(value, { depth: 5 }), inspect(value, { depth: 5, showHidden: true }), `${JSON.stringify({ wrapped: value })}`];
+
+  it('keeps the webhook secret out of JSON and of what console.log prints', async () => {
+    const answer = { site_url: 'https://www.example.com', preview_path: '/p', webhook_path: '/w', keep_versions: 50, webhook_id: 'w1', webhook_secret: 'whsec_s3cret' };
+    const [, got] = await sent((c) => app(c).putSettings(settings), answer);
+    const saved = got as typeof answer;
+
+    expect(saved.webhook_secret).toBe('whsec_s3cret');
+    expect(saved.site_url).toBe('https://www.example.com');
+    for (const text of walk(saved)) {
+      expect(text).not.toContain('whsec_s3cret');
+      expect(text).toContain('www.example.com');
+    }
+    expect(JSON.parse(JSON.stringify(saved)).webhook_secret).toBe('[redacted]');
+  });
+
+  it('leaves an answer without a secret as it is', async () => {
+    const [, got] = await sent((c) => app(c).settings(), { site_url: 'https://www.example.com', keep_versions: 50, webhook_secret: null });
+    expect(JSON.parse(JSON.stringify(got))).toEqual({ site_url: 'https://www.example.com', keep_versions: 50, webhook_secret: null });
+  });
+
+  it('keeps the preview token and its address out of JSON and of what console.log prints', async () => {
+    const answer = { token: 'tok.s3cret-sig', url: 'https://www.example.com/api/preview?token=tok.s3cret-sig&path=%2Fblog', expires: '2026-12-17T10:00:00Z' };
+    const [, got] = await sent((c) => app(c).previewToken('e1'), answer);
+    const minted = got as typeof answer;
+
+    expect(minted.token).toBe('tok.s3cret-sig');
+    expect(minted.url).toContain('token=tok.s3cret-sig');
+    for (const text of walk(minted)) {
+      expect(text).not.toContain('s3cret');
+      expect(text).toContain('2026-12-17T10:00:00Z');
+    }
+  });
+});
+
+describe('a preview token needs delivery credentials', () => {
+  const appUser = { token: 'user', sessionScope: { kind: 'app' as const, orgId: 'o1', appId: 'a1', collection: 'users' } };
+
+  it.each([
+    ['no credentials', {}],
+    ['an app-user session only', appUser],
+  ])('is refused with %s, and sent nowhere', async (_name, options) => {
+    for (const call of [
+      (c: CopepodClient) => app(c).deliveryGet('blog', 'hello', { preview_token: 'tok.sig' }),
+      (c: CopepodClient) => app(c).deliverySingle('home', { preview_token: 'tok.sig' }),
+    ]) {
+      const err = await refused(call, options);
+      expect(err.kind).toBe('auth');
+      expect(`${err.message} ${JSON.stringify(err)}`).not.toContain('tok.sig');
+    }
+  });
+
+  it('reads delivery bare when there is no token to send', async () => {
+    const { c, seen } = client(() => json(200, {}));
+    await app(c).deliveryGet('blog', 'hello', {});
+    expect(seen).toHaveLength(1);
   });
 });

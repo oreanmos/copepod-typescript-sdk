@@ -210,3 +210,11 @@ describe('paths', () => {
     expect(m.seen[0]!.url.href).toBe('https://host.test/copepod/api/platform/orgs/org%201/apps/app');
   });
 });
+
+describe('a request that carries a preview token', () => {
+  it('does not follow a redirect to another origin, whatever credentials it has', async () => {
+    const { c, seen } = client(() => new Response(null, { status: 302, headers: { location: 'https://evil.test/steal' } }), { retry: { maxAttempts: 1 } });
+    await expect(c.json({ method: 'GET', path: 'x', headers: { 'X-Content-Preview': 'tok.sig' }, auth: 'none' })).rejects.toMatchObject({ kind: 'network' });
+    expect(seen).toHaveLength(1);
+  });
+});

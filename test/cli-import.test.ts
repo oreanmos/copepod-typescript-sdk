@@ -1,8 +1,9 @@
 // `copepod content import`, run against the fake server.
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { splitFrontMatter } from '../src/cli/frontmatter.js';
 import { runCli } from '../src/cli/run.js';
 import { FakeCopepod } from '../src/testing/index.js';
 import { blog } from './fixtures/content-types.js';
@@ -34,7 +35,7 @@ function setup() {
   const server = new FakeCopepod({ apiKeys: { [KEY]: ['content:manage', 'content:write', 'content:publish'] } });
   server.content.addType('blog', blog.definition());
   const out: string[] = [];
-  const env = { COPEPOD_URL: 'http://copepod.test', COPEPOD_ORG_ID: 'org1', COPEPOD_APP_ID: 'app1', COPEPOD_CONTENT_KEY: KEY };
+  const env = { COPEPOD_URL: 'https://copepod.test', COPEPOD_ORG_ID: 'org1', COPEPOD_APP_ID: 'app1', COPEPOD_CONTENT_KEY: KEY };
   const io = { out: (s: string) => out.push(s), err: (s: string) => out.push(s), fetch: server.fetch };
   const run = (from: string, ...flags: string[]) =>
     runCli(['content', 'import', from, '--type', 'blog', '--state', stateFile(), ...flags], env, io);
@@ -260,5 +261,62 @@ describe('copepod content import', () => {
     expect(server.log.filter((l) => !l.startsWith('GET'))).toEqual([]);
     expect(await runCli(['--help'], env, io)).toBe(0);
     expect(text()).toContain('copepod content import <folder> --type <name>');
+  });
+});
+
+describe('front matter that must not turn a draft into a post', () => {
+  it('reads a fence with trailing spaces and a closing line of three dots', () => {
+    expect(splitFrontMatter('---  \ntitle: A\n---\t\nBody\n')).toEqual({ data: { title: 'A' }, body: 'Body\n' });
+    expect(splitFrontMatter('---\r\ntitle: A\r\n...\r\nBody')).toEqual({ data: { title: 'A' }, body: 'Body' });
+    expect(splitFrontMatter('﻿---\ntitle: A\n---\nBody')).toEqual({ data: { title: 'A' }, body: 'Body' });
+  });
+
+  it('refuses a fence that is never closed, and leaves text that has none alone', () => {
+    expect(() => splitFrontMatter('---\ndraft: true\ntitle: A\nBody')).toThrow(/not closed/);
+    expect(() => splitFrontMatter('--- \ndraft: true\nBody')).toThrow(/not closed/);
+    expect(splitFrontMatter('Text\n---\ndraft: true\n---\n')).toMatchObject({ data: {} });
+  });
+
+  it('--publish keeps every spelling of a draft as a draft, and warns about a value it cannot read', async () => {
+    const { run, bySlug, text } = setup();
+    const post = (draft: string) => `---  \ntitle: T\ndraft: ${draft}\n---\nB\n`;
+    const posts = await folder({
+      'yes.md': post('yes'), 'caps.md': post('YES'), 'title.md': post('Yes'), 'truthy.md': post('TRUE'), 'quoted.md': post('"true"'),
+      'maybe.md': post('maybe'), 'one.md': post('1'), 'list.md': post('[a]'),
+      'no.md': post('no'), 'false.md': post('false'), 'quotedno.md': post('"False"'), 'bare.md': '---\ntitle: T\n---\nB\n',
+    });
+    expect(await run(posts, '--publish')).toBe(0);
+    const state = (slug: string) => bySlug(slug).state;
+    for (const slug of ['yes', 'caps', 'title', 'truthy', 'quoted', 'maybe', 'one', 'list']) expect([slug, state(slug)]).toEqual([slug, 'draft']);
+    for (const slug of ['no', 'false', 'quotedno', 'bare']) expect([slug, state(slug)]).toEqual([slug, 'live']);
+    for (const file of ['maybe', 'one', 'list']) expect(text()).toMatch(new RegExp(`warning ${file}\\.md: draft .*true or false`));
+    for (const file of ['yes', 'truthy', 'no']) expect(text()).not.toMatch(new RegExp(`warning ${file}\\.md: draft`));
+  });
+});
+
+describe('the state file is written safely', () => {
+  it('does not use a name another process could have planted', async () => {
+    const { run } = setup();
+    const planted = `${stateFile()}.tmp`;
+    await writeFile(planted, 'precious');
+    const posts = await folder({ 'a.md': '![a](p.png)\n', 'p.png': await readFile(PNG) });
+
+    expect(await run(posts)).toBe(0);
+
+    expect(await readFile(planted, 'utf8')).toBe('precious');
+    expect(JSON.parse(await readFile(stateFile(), 'utf8'))).toMatchObject({ version: 1 });
+    expect((await readdir(dir)).filter((n) => n.includes('state.json'))).toEqual(['state.json', 'state.json.tmp']);
+  });
+
+  it('never writes through a link at the old temporary name', async () => {
+    const { run } = setup();
+    const victim = path.join(dir, 'victim.txt');
+    await writeFile(victim, 'keep');
+    await symlink(victim, `${stateFile()}.tmp`).catch(() => undefined);
+    const posts = await folder({ 'a.md': '![a](p.png)\n', 'p.png': await readFile(PNG) });
+
+    expect(await run(posts)).toBe(0);
+
+    expect(await readFile(victim, 'utf8')).toBe('keep');
   });
 });
