@@ -101,6 +101,28 @@ describe('copepod content import', () => {
     for (const word of ['layout', 'date', 'star', '"z"']) expect(text()).toMatch(new RegExp(`warning x\\.md: .*${word}`));
   });
 
+
+  it('front matter `title` fills the type\'s title field when the type has no `title` field', async () => {
+    const { run, bySlug, server, text } = setup();
+    server.content.addType('blog', {
+      label: 'Projects', kind: 'collection', path: '/work/{slug}', managed_by: 'code',
+      fields: [
+        { name: 'name', kind: 'text', required: true }, { name: 'slug', kind: 'slug', from: 'name', required: true },
+        { name: 'summary', kind: 'text' }, { name: 'body', kind: 'markdown' },
+      ],
+    });
+    const posts = await folder({
+      'copepod.md': '---\ntitle: Copepod\nsummary: A backend\n---\nBody.\n',
+      'both.md': '---\ntitle: Ignored\nname: Kept\n---\nBody.\n',
+    });
+    expect(await run(posts, '--publish')).toBe(0);
+    expect(bySlug('copepod')).toMatchObject({ state: 'live' });
+    expect(bySlug('copepod').live!.data).toMatchObject({ name: 'Copepod', summary: 'A backend' });
+    expect(bySlug('both').live!.data).toMatchObject({ name: 'Kept' });
+    expect(text()).not.toMatch(/warning copepod\.md: title/);
+    expect(text()).toMatch(/warning both\.md: title is not a field/);
+  });
+
   it('--publish publishes, except files with draft: true', async () => {
     const { run, bySlug, text } = setup();
     const posts = await folder({
