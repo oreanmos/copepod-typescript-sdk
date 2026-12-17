@@ -25,6 +25,7 @@ import { CollectionsApi } from './api/collections.js';
 import { ContentApi } from './api/content.js';
 import { ContentDeliveryApi } from './api/content_delivery.js';
 import { ContentMediaApi } from './api/content_media.js';
+import { ContentMembersApi } from './api/content_members.js';
 import { ContentVersionsApi } from './api/content_versions.js';
 import { CreditPacksApi } from './api/credit_packs.js';
 import { CreditsApi } from './api/credits.js';
@@ -244,6 +245,11 @@ export class CopepodClient extends CopepodCore {
   /** `src/api/content_media.rs` of the Rust SDK. */
   get contentMedia(): ContentMediaApi {
     return this.api('content_media', () => new ContentMediaApi(this));
+  }
+
+  /** `src/api/content_members.rs` of the Rust SDK. */
+  get contentMembers(): ContentMembersApi {
+    return this.api('content_members', () => new ContentMembersApi(this));
   }
 
   /** `src/api/content_versions.rs` of the Rust SDK. */

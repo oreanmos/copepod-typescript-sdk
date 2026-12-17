@@ -245,7 +245,7 @@ start with `/`, links in code and HTML tags are left as they are.
 ## The whole API
 
 `CopepodClient` has one property per API area (`records`, `apps`, `billing`,
-`products`, `deployments`, `ai`, `trust`, `audience`, ... 75 in all), with the
+`products`, `deployments`, `ai`, `trust`, `audience`, ... 76 in all), with the
 same methods as the Rust SDK in camelCase and with explicit ids:
 
 ```ts
@@ -275,6 +275,27 @@ delivery works with neither. An app-user sign-in is never sent on content calls.
 Media URLs come back as paths; `contentMediaUrl` and `absoluteContentMedia` put
 the base URL in front of them.
 
+Writers and publishers have their own area, `contentMembers`. An admin (a
+dashboard session, or a key with `content:manage`) lists the people of an app
+with `listContentMembers`, adds one with `inviteContentMember` (a `writer` or a
+`publisher`; the invitation goes by email and works for 7 days), changes a role
+with `setContentMemberRole`, and takes access away with `removeContentMember`
+or, for an invitation not accepted yet, `revokeContentInvite`. The invited
+person signs in to the dashboard and calls `acceptContentInvite(token)`;
+`myContentApps()` lists the apps they write for. Those two calls need a
+dashboard session and never send a key or an app-user sign-in. A writer sends a
+draft in with `submitContentEntry(org, app, entryId, rev, note)`; a publisher
+publishes it, or returns it with `sendBackContentEntry`. The entry's `review`
+holds the state, the note and who wrote it.
+
+```ts
+const people = copepod.contentMembers;
+await people.inviteContentMember('my-org', 'my-app', 'wilma@example.com', 'writer');
+const { items, invites } = await people.listContentMembers('my-org', 'my-app');
+const waiting = await people.submitContentEntry('my-org', 'my-app', entry.id, entry.rev, 'Ready for you');
+console.log(waiting.review?.state); // "submitted"
+```
+
 For the smallest browser bundle, skip `CopepodClient` and pair the core with
 just the API classes you need:
 
@@ -292,7 +313,9 @@ Every failure is a `CopepodError` with a `kind` (`api`, `network`, `auth`,
 server's `code`, `message` and `details`. Getters cover the server's codes:
 `isNotFound`, `isRateLimited` (with `retryAfterMs`), `isRevisionConflict`,
 `isOwnerMismatch`, `isMfaRequired`, `isRaftLeaderUnavailable`, and so on.
-Every content code has one too (`isContentNotFound`, `isContentSlugTaken`, ...),
+Every content code has one too (`isContentNotFound`, `isContentSlugTaken`, ...,
+and for writers `isContentMemberExists`, `isContentNotInReview`,
+`isContentNeedsReview`, `isContentInviteInvalid`, `isContentInviteWrongAccount`),
 and `contentProblems`, `contentRevisionConflict` and `contentTypeChanges` read
 what those errors carry.
 Ids and other path segments are validated before any request, so a bad id

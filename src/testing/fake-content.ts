@@ -3,13 +3,16 @@
 // Copepod's content reference (§7, §9, §11). It keeps only what tests of the
 // content client and the `copepod` command need: no schedules, settings,
 // preview tokens, restores or deletes, and a file's `used_in` is always empty.
-// Publishing checks `required` and the slug, nothing else.
+// Publishing checks `required` and the slug, nothing else. Review (submit and send
+// back) and the people of an app are here too; `FakeContentPeople` holds the people.
 import { deliver, entryPath, notFound, type FakeContentMedia, type FakeLiveEntry } from './fake-content-delivery.js';
 import { canonical, diffTypes, labelOf, relationTargets, type FakeContentField, type FakeContentType } from './fake-content-diff.js';
+import { FakeContentPeople } from './fake-content-people.js';
 import { empty, Fail, json, type FakeRow } from './fake-http.js';
 
 export type { FakeContentMedia } from './fake-content-delivery.js';
 export type { FakeContentField, FakeContentType } from './fake-content-diff.js';
+export type { FakeContentMember, FakeContentRole } from './fake-content-people.js';
 
 export interface FakeContentCaller {
   /** Throws 403 unless the request's API key has the scope. */
@@ -36,6 +39,7 @@ interface Entry {
   slug: string | null;
   draft: FakeRow | null;
   live: FakeLiveEntry | null;
+  review: { state: 'submitted' | 'sent_back'; note: string; by_name: string; at: string } | null;
   rev: number;
   created: string;
   updated: string;
@@ -53,11 +57,16 @@ export class FakeContent {
   private readonly idempotency = new Map<string, { entry: string; at: number }>();
   private counter = 0;
 
+  /** The writers and publishers of the app, and their invitations. */
+  readonly people: FakeContentPeople;
+
   constructor(
     private readonly now: () => number,
     private readonly orgId = 'org1',
     private readonly appId = 'app1',
-  ) {}
+  ) {
+    this.people = new FakeContentPeople(now, orgId, appId);
+  }
 
   // --- for tests --------------------------------------------------------------
 
@@ -104,6 +113,10 @@ export class FakeContent {
       if (request.headers.has('authorization')) throw new Fail(403, 'forbidden', 'forbidden');
       throw new Fail(401, 'unauthorized');
     };
+    if (area === 'members') {
+      need('content:manage');
+      return this.people.route(request, rest.slice(2), () => this.body(request));
+    }
     const route = `${m} ${area} ${a === undefined ? '-' : 'id'} ${b ?? '-'}`;
     switch (rest.length <= 5 ? route : '') {
       case 'GET types - -':
@@ -127,6 +140,12 @@ export class FakeContent {
       case 'PUT entries id draft':
         need('content:write');
         return this.saveDraft(this.entry(a!), await this.body(request));
+      case 'POST entries id submit':
+        need('content:write');
+        return this.review(this.entry(a!), await this.body(request), 'submitted');
+      case 'POST entries id send-back':
+        need('content:publish');
+        return this.review(this.entry(a!), await this.body(request), 'sent_back');
       case 'POST entries id publish':
         need('content:publish');
         return this.publish(this.entry(a!), await this.body(request));
@@ -244,7 +263,7 @@ export class FakeContent {
   private insert(type: string, data: FakeRow): Entry {
     const at = this.stamp();
     const id = this.newId('e_');
-    const e: Entry = { id, type, state: 'draft', slug: null, draft: data, live: null, rev: 1, created: at, updated: at };
+    const e: Entry = { id, type, state: 'draft', slug: null, draft: data, live: null, review: null, rev: 1, created: at, updated: at };
     this.items.set(e.id, e);
     return e;
   }
@@ -283,7 +302,7 @@ export class FakeContent {
       changes: changed.length,
       path: entryPath(this.stored(e.type).def, e.draft ? this.draftSlug(e) : e.slug),
       taken_down_at: null,
-      review_state: null,
+      review_state: e.review?.state ?? null,
       schedule: null,
       updated: e.updated,
       updated_by_name: WHO,
@@ -297,6 +316,7 @@ export class FakeContent {
       draft: e.draft,
       live: e.live && { version: e.live.version, published_at: e.live.updated_at, data: e.live.data },
       last_version: e.live?.version ?? 0,
+      review: e.review,
       rev: e.rev,
       problems: this.problems(e.type, e.draft ?? e.live?.data ?? {}),
       warnings: [],
@@ -314,7 +334,7 @@ export class FakeContent {
       all: () => true,
       live: (e) => e.state === 'live',
       drafts: (e) => e.draft !== null,
-      review: () => false,
+      review: (e) => e.review?.state === 'submitted',
       scheduled: () => false,
       taken_down: () => false,
     };
@@ -382,7 +402,20 @@ export class FakeContent {
     const published = e.live?.published_at ?? at;
     const version = (e.live?.version ?? 0) + 1;
     e.live = { id: e.id, slug, version, published_at: published, updated_at: at, data: e.draft };
-    Object.assign(e, { state: 'live', slug, draft: null, rev: e.rev + 1, updated: at });
+    Object.assign(e, { state: 'live', slug, draft: null, review: null, rev: e.rev + 1, updated: at });
+    return json(200, this.view(e));
+  }
+
+  /** Submit a draft for review, or send a submitted one back; the note and the time are kept. */
+  private review(e: Entry, body: FakeRow, state: 'submitted' | 'sent_back'): Response {
+    this.checkRev(e, body.rev);
+    if (state === 'submitted' && !e.draft) throw new Fail(409, 'there is nothing to publish', 'content_nothing_to_publish');
+    if (state === 'sent_back' && e.review?.state !== 'submitted') {
+      throw new Fail(409, 'This entry is not waiting for review.', 'content_not_in_review');
+    }
+    const at = this.stamp();
+    e.review = { state, note: String(body.note ?? ''), by_name: WHO, at };
+    Object.assign(e, { rev: e.rev + 1, updated: at });
     return json(200, this.view(e));
   }
 

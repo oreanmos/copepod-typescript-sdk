@@ -222,6 +222,15 @@ export class FakeCopepod {
       .split('/')
       .filter((p) => p !== '')
       .map(decodeURIComponent);
+    // The two routes of a person invited to write: signed in, outside any app (T70).
+    if (s.length === 5 && s[0] === 'api' && s[1] === 'platform' && s[2] === 'content-invites' && s[4] === 'accept' && request.method === 'POST') {
+      const userId = this.bearer(request);
+      const email = String(this.user(userId)!.email);
+      return this.content.people.accept(s[3]!, { id: userId, email, name: email });
+    }
+    if (s.length === 4 && s.join('/') === 'api/platform/me/content-apps' && request.method === 'GET') {
+      return this.content.people.appsOf(this.bearer(request));
+    }
     // /api/platform/orgs/{org}/apps/{app}/... (router/collections_records.rs)
     if (s.length < 8 || s[0] !== 'api' || s[1] !== 'platform' || s[2] !== 'orgs' || s[4] !== 'apps') return empty(404);
     if (s[3] !== this.orgId || s[5] !== this.appId) throw new Fail(404, 'app not found in this org');

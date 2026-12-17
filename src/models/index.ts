@@ -20,6 +20,7 @@ export * from './content.js';
 export * from './content_delivery.js';
 export * from './content_entries.js';
 export * from './content_media.js';
+export * from './content_members.js';
 export * from './credit_packs.js';
 export * from './credits.js';
 export * from './dashboard.js';

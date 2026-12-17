@@ -275,6 +275,16 @@ export const CONTENT_MEDIA_TYPE_CODE = 'content_media_type';
 export const CONTENT_INVALID_CODE = 'content_invalid';
 /** 503: the cluster is in the middle of an upgrade; retry later. */
 export const CONTENT_UPGRADING_CODE = 'content_upgrading';
+/** 409: the person is already a writer or publisher of this app (writers and publishers). */
+export const CONTENT_MEMBER_EXISTS_CODE = 'content_member_exists';
+/** 409 on send back: the entry is not waiting for review. */
+export const CONTENT_NOT_IN_REVIEW_CODE = 'content_not_in_review';
+/** 409 on publish: the type asks for a review and the entry was not submitted. */
+export const CONTENT_NEEDS_REVIEW_CODE = 'content_needs_review';
+/** 400 on accept: the invitation is unknown, used, cancelled or expired. */
+export const CONTENT_INVITE_INVALID_CODE = 'content_invite_invalid';
+/** 403 on accept: the invitation is for another email address than the signed-in account. */
+export const CONTENT_INVITE_WRONG_ACCOUNT_CODE = 'content_invite_wrong_account';
 
 /**
  * Content codes keep the body's inner `details` object (reference §11). A list,
@@ -306,6 +316,11 @@ const CONTENT_DETAIL_CODES = new Set([
   CONTENT_MEDIA_TYPE_CODE,
   CONTENT_INVALID_CODE,
   CONTENT_UPGRADING_CODE,
+  CONTENT_MEMBER_EXISTS_CODE,
+  CONTENT_NOT_IN_REVIEW_CODE,
+  CONTENT_NEEDS_REVIEW_CODE,
+  CONTENT_INVITE_INVALID_CODE,
+  CONTENT_INVITE_WRONG_ACCOUNT_CODE,
 ]);
 
 const MEDIA_CODES = new Set([
@@ -827,6 +842,21 @@ export class CopepodError extends Error {
   }
   get isContentUpgrading(): boolean {
     return this.has(CONTENT_UPGRADING_CODE);
+  }
+  get isContentMemberExists(): boolean {
+    return this.has(CONTENT_MEMBER_EXISTS_CODE);
+  }
+  get isContentNotInReview(): boolean {
+    return this.has(CONTENT_NOT_IN_REVIEW_CODE);
+  }
+  get isContentNeedsReview(): boolean {
+    return this.has(CONTENT_NEEDS_REVIEW_CODE);
+  }
+  get isContentInviteInvalid(): boolean {
+    return this.has(CONTENT_INVITE_INVALID_CODE);
+  }
+  get isContentInviteWrongAccount(): boolean {
+    return this.has(CONTENT_INVITE_WRONG_ACCOUNT_CODE);
   }
   /** The problems of a 422 `content_invalid` or a 400 `content_bad_type`, else null. */
   get contentProblems(): ContentProblem[] | null {

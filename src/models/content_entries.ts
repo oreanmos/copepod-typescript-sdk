@@ -2,6 +2,7 @@
 
 import type { JsonObject, JsonValue } from '../core/json.js';
 import type { ContentProblem } from './content.js';
+import type { ContentReview } from './content_members.js';
 
 /**
  * Whether an entry is on the website.
@@ -64,9 +65,13 @@ export interface ContentEntry {
   last_version?: number;
   taken_down_at?: string | null;
   /**
-   * `submitted` while a writer waits for review.
+   * `submitted` while a writer waits for review, `sent_back` after a publisher returned it.
    */
   review_state?: string | null;
+  /**
+   * Who sent the draft in or back, and with what note; `null` outside review.
+   */
+  review?: ContentReview | null;
   /**
    * Send this back with the next write.
    */

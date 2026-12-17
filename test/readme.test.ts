@@ -56,4 +56,18 @@ describe('README examples', () => {
     const one = await content.delivery(project).get('new-racks', {});
     expect(one.data.cover && copepod.contentDelivery.contentMediaUrl(one.data.cover.url)).toBeNull();
   });
+
+  it('writers and publishers against the fake', async () => {
+    const server = new FakeCopepod({ apiKeys: { editor: ['content:manage', 'content:write', 'content:publish'] } });
+    server.content.addType('blog', { label: 'Blog', kind: 'collection', public: true, review: true, fields: [{ name: 'title', kind: 'text' }] });
+    const copepod = new CopepodClient({ baseUrl: 'http://copepod.test', apiKey: 'editor', fetch: server.fetch });
+    const entry = await copepod.app('org1', 'app1').content().createEntry('blog', { title: 'Hi' });
+
+    const people = copepod.contentMembers;
+    await people.inviteContentMember('org1', 'app1', 'wilma@example.com', 'writer');
+    const { items, invites } = await people.listContentMembers('org1', 'app1');
+    expect([items.length, invites.map((i) => i.email)]).toEqual([0, ['wilma@example.com']]);
+    const waiting = await people.submitContentEntry('org1', 'app1', entry.id, entry.rev, 'Ready for you');
+    expect(waiting.review?.state).toBe('submitted');
+  });
 });

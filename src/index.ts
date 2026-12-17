@@ -33,6 +33,7 @@ export * from './api/collections.js';
 export * from './api/content.js';
 export * from './api/content_delivery.js';
 export * from './api/content_media.js';
+export * from './api/content_members.js';
 export * from './api/content_versions.js';
 export * from './api/credit_packs.js';
 export * from './api/credits.js';
