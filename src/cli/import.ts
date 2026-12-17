@@ -32,6 +32,14 @@ export interface ImportFlags {
 
 interface Target extends SlugType {
   kind: string;
+  /** The type's `title_field`; absent when the server's default (the first text field) applies. */
+  title_field?: string | null;
+}
+
+/** The field a Markdown file's `title` belongs in when the type has no field of that name. */
+function titleFieldOf(type: Target): string | undefined {
+  if (type.fields.some((f) => f.name === 'title')) return undefined;
+  return type.title_field ?? type.fields.find((f) => f.kind === 'text')?.name;
 }
 
 /** What every file of one run shares. */
@@ -63,7 +71,13 @@ async function targetType(scoped: ScopedContentClient, flags: ImportFlags, out: 
     return { offline: true, type: { ...declared.definition(), name: flags.type } as Target };
   }
   const info = await scoped.getType(flags.type);
-  const type: Target = { name: info.name, kind: info.kind, path: info.path, fields: info.fields as unknown as WireField[] };
+  const type: Target = {
+    name: info.name,
+    kind: info.kind,
+    path: info.path,
+    title_field: info.title_field,
+    fields: info.fields as unknown as WireField[],
+  };
   if (declared) {
     const definition = declared.definition();
     if (shape(definition.fields) !== shape(type.fields) || (definition.path ?? null) !== (type.path ?? null)) {
@@ -122,8 +136,11 @@ async function draftOf(run: Run, file: MarkdownFile, matter: Record<string, unkn
     warn,
   };
   const slugField = slugFieldOf(run.type);
+  const titleField = titleFieldOf(run.type);
   const data: JsonObject = {};
-  for (const [name, value] of Object.entries(matter)) {
+  for (const [key, value] of Object.entries(matter)) {
+    // `title:` in the file is the type's title field (a project's `name`), unless the file sets that too.
+    const name = key === 'title' && titleField && matter[titleField] === undefined ? titleField : key;
     if (value === null || (slugField && (name === 'slug' || name === slugField))) continue;
     const field = run.type.fields.find((f) => f.name === name);
     if (!field) {

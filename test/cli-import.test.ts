@@ -117,8 +117,8 @@ describe('copepod content import', () => {
     });
     expect(await run(posts, '--publish')).toBe(0);
     expect(bySlug('copepod')).toMatchObject({ state: 'live' });
-    expect(bySlug('copepod').live!.data).toMatchObject({ name: 'Copepod', summary: 'A backend' });
-    expect(bySlug('both').live!.data).toMatchObject({ name: 'Kept' });
+    expect(bySlug('copepod').live).toMatchObject({ name: 'Copepod', summary: 'A backend' });
+    expect(bySlug('both').live).toMatchObject({ name: 'Kept' });
     expect(text()).not.toMatch(/warning copepod\.md: title/);
     expect(text()).toMatch(/warning both\.md: title is not a field/);
   });
