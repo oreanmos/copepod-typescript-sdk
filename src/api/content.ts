@@ -2,9 +2,9 @@
 // scripts/port-rust/manual/content.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
 import { checkContentPerPage, contentAuth, contentBase, contentEntryPath, contentTypePath, hasDashboardSession } from '../core/content.js';
-import { redactSecrets } from '../core/redact.js';
 import { CopepodError } from '../core/errors.js';
 import type { JsonValue } from '../core/json.js';
+import { redactSecrets } from '../core/redact.js';
 import { validateIdempotencyKey } from '../core/validate.js';
 import type { ContentEntriesQuery, ContentEntry, ContentEntryList, ContentSettings, ContentSettingsUpdate, ContentTypeInfo, ContentTypeInput, ContentTypePutResult, ContentTypeSummary, ContentWebhookTest, ItemsResponse } from '../models/index.js';
 

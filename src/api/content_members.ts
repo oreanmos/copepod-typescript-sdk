@@ -39,8 +39,8 @@ export class ContentMembersApi {
   /**
    * Invite a person by email (`POST …/content/members/invites`, `content:manage`).
    *
-   * The invitation mails a link that works for 7 days; the answer never holds the token.
-   * The person needs a Copepod account with that email. Errors: 409 `content_member_exists`.
+   * The invitation mails a link that works for 7 days; the answer never holds the token. The
+   * person needs a Copepod account with that email. Errors: 409 `content_member_exists`.
    */
   async inviteContentMember(orgId: string, appId: string, email: string, role: ContentMemberRole): Promise<ContentInvite> {
     const path = `${contentBase(orgId, appId)}/members/invites`;
@@ -59,8 +59,8 @@ export class ContentMembersApi {
   }
 
   /**
-   * Make a person a writer or a publisher (`PATCH …/content/members/{user_id}`,
-   * `content:manage`).
+   * Make a person a writer or a publisher
+   * (`PATCH …/content/members/{user_id}`, `content:manage`).
    */
   async setContentMemberRole(orgId: string, appId: string, userId: string, role: ContentMemberRole): Promise<ContentMember> {
     const path = `${contentBase(orgId, appId)}/members/${seg('user_id', userId)}`;
@@ -81,9 +81,9 @@ export class ContentMembersApi {
    * Accept an invitation with the token from the email
    * (`POST /api/platform/content-invites/{token}/accept`).
    *
-   * Needs the dashboard sign-in of the invited email address. Errors: 400
-   * `content_invite_invalid` (unknown, used, cancelled or expired), 403
-   * `content_invite_wrong_account`.
+   * Needs the dashboard sign-in of the invited email address; an API key or an app user will
+   * not do (`CopepodError::Auth`, nothing sent). Errors: 400 `content_invite_invalid`
+   * (unknown, used, cancelled or expired), 403 `content_invite_wrong_account`.
    */
   async acceptContentInvite(token: string): Promise<ContentInviteAccepted> {
     const path = `api/platform/content-invites/${seg('token', token)}/accept`;
@@ -93,7 +93,7 @@ export class ContentMembersApi {
 
   /**
    * The apps whose content the signed-in person writes for
-   * (`GET /api/platform/me/content-apps`).
+   * (`GET /api/platform/me/content-apps`). Needs a dashboard sign-in.
    */
   async myContentApps(): Promise<ItemsResponse<ContentApp>> {
     await needDashboardSession(this.c);
@@ -103,8 +103,8 @@ export class ContentMembersApi {
   /**
    * Send a draft in for review (`POST …/content/entries/{id}/submit`, `content:write`).
    *
-   * Errors: 409 `content_revision_conflict` or `content_nothing_to_publish` (nothing is
-   * waiting to be published).
+   * `rev` is the revision you read; `note` tells the publisher something (may be empty).
+   * Errors: 409 `content_revision_conflict` or `content_nothing_to_publish`.
    */
   async submitContentEntry(orgId: string, appId: string, entryId: string, rev: number, note: string): Promise<ContentEntry> {
     const path = `${contentEntryPath(orgId, appId, entryId)}/submit`;

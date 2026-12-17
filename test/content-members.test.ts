@@ -263,3 +263,38 @@ describe('FakeCopepod: writers and publishers', () => {
     expect((await failure(cms.submitContentEntry('org1', 'app1', draft.id, live.rev, 'x')))?.isContentNothingToPublish).toBe(true);
   });
 });
+
+describe('content members: the scoped wrappers of client.app(org, app).content()', () => {
+  const scoped = (c: CopepodClient) => c.app('o1', 'a1').content();
+  const wrapped: { name: string; call(c: CopepodClient): Promise<unknown>; method: string; path: string; body?: unknown; answer: unknown; status?: number }[] = [
+    { name: 'submit', call: (c) => scoped(c).submit('e1', 4, 'Ready for you'), method: 'POST', path: `${C}/entries/e1/submit`, body: { rev: 4, note: 'Ready for you' }, answer: entry() },
+    { name: 'sendBack', call: (c) => scoped(c).sendBack('e1', 5, 'Add a cover'), method: 'POST', path: `${C}/entries/e1/send-back`, body: { rev: 5, note: 'Add a cover' }, answer: entry({ review_state: 'sent_back' }) },
+    { name: 'listMembers', call: (c) => scoped(c).listMembers(), method: 'GET', path: `${C}/members`, answer: { items: [member], invites: [invite] } },
+    { name: 'inviteMember', call: (c) => scoped(c).inviteMember('pat@fixture.copepod.test', 'publisher'), method: 'POST', path: `${C}/members/invites`, body: { email: 'pat@fixture.copepod.test', role: 'publisher' }, answer: invite, status: 201 },
+    { name: 'revokeInvite', call: (c) => scoped(c).revokeInvite('i1'), method: 'DELETE', path: `${C}/members/invites/i1`, answer: null, status: 204 },
+    { name: 'setMemberRole', call: (c) => scoped(c).setMemberRole('u2', 'publisher'), method: 'PATCH', path: `${C}/members/u2`, body: { role: 'publisher' }, answer: { ...member, role: 'publisher' } },
+    { name: 'removeMember', call: (c) => scoped(c).removeMember('u2'), method: 'DELETE', path: `${C}/members/u2`, answer: null, status: 204 },
+  ];
+
+  it.each(wrapped)('$name sends what the client call sends', async ({ call, method, path, body, answer, status = 200 }) => {
+    const { c, seen } = client(() => (status === 204 ? new Response(null, { status }) : json(status, answer)), { apiKey: 'test-key' });
+    const result = await call(c);
+    expect(seen).toHaveLength(1);
+    expect([seen[0]!.method, seen[0]!.url.pathname]).toEqual([method, path]);
+    expect(seen[0]!.body === null || seen[0]!.body === '' ? undefined : JSON.parse(seen[0]!.body)).toEqual(body);
+    expect(seen[0]!.headers.get('x-api-key')).toBe('test-key');
+    expect(result).toEqual(status === 204 ? undefined : answer);
+  });
+
+  it.each([
+    ['a role that is not writer or publisher', (c: CopepodClient) => scoped(c).inviteMember('pat@fixture.copepod.test', 'owner' as never)],
+    ['an email that is not one', (c: CopepodClient) => scoped(c).inviteMember('pat', 'writer')],
+    ['a role change to owner', (c: CopepodClient) => scoped(c).setMemberRole('u2', 'owner' as never)],
+    ['a user id that is a path', (c: CopepodClient) => scoped(c).removeMember('u2/../x')],
+    ['a rev that is not whole', (c: CopepodClient) => scoped(c).submit('e1', 1.5, 'n')],
+  ])('refuses %s before sending', async (_name, call) => {
+    const { c, seen } = client(() => json(200, {}), { apiKey: 'test-key' });
+    await expect(call(c)).rejects.toMatchObject({ kind: 'invalid_argument' });
+    expect(seen).toHaveLength(0);
+  });
+});

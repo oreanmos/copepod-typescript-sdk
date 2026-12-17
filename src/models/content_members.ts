@@ -69,8 +69,8 @@ export interface ContentApp {
  */
 export interface ContentReview {
   /**
-   * `submitted` while a writer waits for a publisher, `sent_back` after a publisher
-   * returned the draft.
+   * `submitted` while a writer waits for a publisher, `sent_back` after a publisher returned
+   * the draft.
    */
   state: string;
   /**

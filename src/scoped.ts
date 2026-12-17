@@ -2,7 +2,7 @@
 import type { CopepodClient } from './client.js';
 import type { JsonValue } from './core/json.js';
 import type { RecordQueryBuilder } from './core/query.js';
-import type { AbuseSignalReceipt, AbuseSignalRequest, AccountErased, ActiveAnnouncement, AiModelsResponse, AiResponse, AiTranscriptionRequest, AnalyticsEvent, AppLoginResult, AppMigration, AppRegisterRequest, AppRegisterResponse, AppUserTrust, AuthResponse, ContentDeliveryEntry, ContentDeliveryOptions, ContentDeliveryQuery, ContentEntriesQuery, ContentEntry, ContentEntryList, ContentMedia, ContentMediaDetail, ContentMediaList, ContentMediaQuery, ContentMediaUpdate, ContentPreviewToken, ContentPublishRequest, ContentReportPage, ContentReportQuery, ContentReportReceipt, ContentReportRequest, ContentSettings, ContentSettingsUpdate, ContentSitemapItem, ContentTypeInfo, ContentTypeInput, ContentTypePutResult, ContentTypeSummary, ContentVersion, ContentVersionSummary, ContentWebhookTest, CreateLeadRequest, CreateLeadResponse, CreateOwnerIssue, CreateOwnerSubscriber, DecideOutcome, DecideRequest, DecideResponse, Donation, DonationConsent, DonationConsentResult, DonationCreated, DonationStatus, DonationsDeleted, EmailDeliveryEnqueueResponse, EmailDeliveryStatusBatchResponse, EmailDeliveryStatusResponse, FlaggedAppUsers, ItemsResponse, ListResult, MfaEnrollResponse, MigrationInput, MigrationSyncResponse, ModerateRequest, ModerateResponse, ModerationOutcomeRequest, ModerationOutcomeResponse, MyRestrictions, OwnerAccepted, OwnerAudience, OwnerIssue, OwnerPage, OwnerSubscriber, PutOwnerAudience, ResolveReviewRequest, ResolveReviewResponse, RestrictionScope, ReviewQueuePage, ReviewQueueQuery, SubscriberQuery, SuspensionState, TrackEventsResponse, TransactionalEmailRequest, TrustActionPage, TrustDecisionPage, TrustDecisionQuery, UpdateMeRequest, WrongDecisionRequest, WrongDecisionResponse } from './models/index.js';
+import type { AbuseSignalReceipt, AbuseSignalRequest, AccountErased, ActiveAnnouncement, AiModelsResponse, AiResponse, AiTranscriptionRequest, AnalyticsEvent, AppLoginResult, AppMigration, AppRegisterRequest, AppRegisterResponse, AppUserTrust, AuthResponse, ContentDeliveryEntry, ContentDeliveryOptions, ContentDeliveryQuery, ContentEntriesQuery, ContentEntry, ContentEntryList, ContentInvite, ContentMedia, ContentMediaDetail, ContentMediaList, ContentMediaQuery, ContentMediaUpdate, ContentMember, ContentMemberList, ContentMemberRole, ContentPreviewToken, ContentPublishRequest, ContentReportPage, ContentReportQuery, ContentReportReceipt, ContentReportRequest, ContentSettings, ContentSettingsUpdate, ContentSitemapItem, ContentTypeInfo, ContentTypeInput, ContentTypePutResult, ContentTypeSummary, ContentVersion, ContentVersionSummary, ContentWebhookTest, CreateLeadRequest, CreateLeadResponse, CreateOwnerIssue, CreateOwnerSubscriber, DecideOutcome, DecideRequest, DecideResponse, Donation, DonationConsent, DonationConsentResult, DonationCreated, DonationStatus, DonationsDeleted, EmailDeliveryEnqueueResponse, EmailDeliveryStatusBatchResponse, EmailDeliveryStatusResponse, FlaggedAppUsers, ItemsResponse, ListResult, MfaEnrollResponse, MigrationInput, MigrationSyncResponse, ModerateRequest, ModerateResponse, ModerationOutcomeRequest, ModerationOutcomeResponse, MyRestrictions, OwnerAccepted, OwnerAudience, OwnerIssue, OwnerPage, OwnerSubscriber, PutOwnerAudience, ResolveReviewRequest, ResolveReviewResponse, RestrictionScope, ReviewQueuePage, ReviewQueueQuery, SubscriberQuery, SuspensionState, TrackEventsResponse, TransactionalEmailRequest, TrustActionPage, TrustDecisionPage, TrustDecisionQuery, UpdateMeRequest, WrongDecisionRequest, WrongDecisionResponse } from './models/index.js';
 
 /** Helpers bound to one organisation (`client.org(id)`). */
 export class ScopedOrgClient {
@@ -568,6 +568,57 @@ export class ScopedContentClient {
    */
   async restoreVersion(entryId: string, version: number, rev: number): Promise<ContentEntry> {
     return this.client.contentVersions.restoreContentVersion(this.orgId, this.appId, entryId, version, rev);
+  }
+
+  /**
+   * Send a draft in for review. See `contentMembers.submitContentEntry`.
+   */
+  async submit(entryId: string, rev: number, note: string): Promise<ContentEntry> {
+    return this.client.contentMembers.submitContentEntry(this.orgId, this.appId, entryId, rev, note);
+  }
+
+  /**
+   * Send a submitted draft back to its writer. See
+   * `contentMembers.sendBackContentEntry`.
+   */
+  async sendBack(entryId: string, rev: number, note: string): Promise<ContentEntry> {
+    return this.client.contentMembers.sendBackContentEntry(this.orgId, this.appId, entryId, rev, note);
+  }
+
+  /**
+   * List the people who write for the app and the waiting invitations. See
+   * `contentMembers.listContentMembers`.
+   */
+  async listMembers(): Promise<ContentMemberList> {
+    return this.client.contentMembers.listContentMembers(this.orgId, this.appId);
+  }
+
+  /**
+   * Invite a person to write or publish. See `contentMembers.inviteContentMember`.
+   */
+  async inviteMember(email: string, role: ContentMemberRole): Promise<ContentInvite> {
+    return this.client.contentMembers.inviteContentMember(this.orgId, this.appId, email, role);
+  }
+
+  /**
+   * Cancel an invitation. See `contentMembers.revokeContentInvite`.
+   */
+  async revokeInvite(inviteId: string): Promise<void> {
+    return this.client.contentMembers.revokeContentInvite(this.orgId, this.appId, inviteId);
+  }
+
+  /**
+   * Make a person a writer or a publisher. See `contentMembers.setContentMemberRole`.
+   */
+  async setMemberRole(userId: string, role: ContentMemberRole): Promise<ContentMember> {
+    return this.client.contentMembers.setContentMemberRole(this.orgId, this.appId, userId, role);
+  }
+
+  /**
+   * Take a person's access away. See `contentMembers.removeContentMember`.
+   */
+  async removeMember(userId: string): Promise<void> {
+    return this.client.contentMembers.removeContentMember(this.orgId, this.appId, userId);
   }
 
   /**

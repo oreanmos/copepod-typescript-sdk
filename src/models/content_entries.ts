@@ -69,7 +69,7 @@ export interface ContentEntry {
    */
   review_state?: string | null;
   /**
-   * Who sent the draft in or back, and with what note; `null` outside review.
+   * Who sent the draft in or back, and with what note; absent outside review.
    */
   review?: ContentReview | null;
   /**

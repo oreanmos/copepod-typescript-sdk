@@ -179,7 +179,9 @@ file. `--env-file` needs Node 20.6 or newer.
 
 `.env` (keep it out of git) holds `COPEPOD_URL`, `COPEPOD_ORG_ID`,
 `COPEPOD_APP_ID` and `COPEPOD_CONTENT_KEY`: a key with the scopes
-`content:manage content:write`. There is no flag for the key. In CI it belongs in
+`content:manage content:write`. `COPEPOD_URL` must be an `https://` address;
+`http://` is accepted for `localhost`, `127.0.0.1` and `[::1]` only, so the key
+never crosses a network in the clear. There is no flag for the key. In CI it belongs in
 the secrets of the job that pushes, never in the website's build.
 
 `content:push` first runs a dry run and prints every change. `--dry-run` stops
@@ -217,7 +219,7 @@ key needs `content:write`, and `content:publish` for `--publish`.
 |---|---|
 | a key with the name of a field | that field, converted by its kind |
 | `slug` | the slug field; without it, the file name minus a leading `YYYY-MM-DD-` (`index.md` takes its folder's name) |
-| `draft: true` | the file is never published |
+| `draft: true` (or `yes`, in any case) | the file is never published; a `draft` that is neither true nor false is kept as a draft, with a warning |
 | any other key (`date`, `tags`, `layout`, ...) | a warning; the value is dropped |
 
 The body goes to the type's first Markdown field, or to `--body-field <field>`.
