@@ -20,7 +20,8 @@ export class AppUsersApi {
    * Get an app user by ID.
    */
   async getAppUser(orgId: string, appId: string, userId: string): Promise<User> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/app-users/${seg('user_id', userId)}`);
+    const answer = await this.c.get<{ user: User }>(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/app-users/${seg('user_id', userId)}`);
+    return answer.user;
   }
 
   /**

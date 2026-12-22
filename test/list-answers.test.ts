@@ -97,6 +97,13 @@ describe('app users and logs', () => {
     expect(await at({ ...page, items: [log] }).c.logs.listLogs()).toEqual({ ...page, items: [read] });
     expect(await at(log).c.logs.getLog('l1')).toEqual(read);
   });
+
+  it('cleanupLogs deletes, which is the route the server has', async () => {
+    const { c, seen } = at({ deleted: 3, retention_days: 30 });
+    await c.logs.cleanupLogs(30);
+    expect(seen[0]!.method).toBe('DELETE');
+    expect(seen[0]!.url.search).toBe('?days=30');
+  });
 });
 
 describe('a collection', () => {
