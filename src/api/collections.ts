@@ -1,6 +1,7 @@
 // Generated from copepod-rust-sdk src/api/collections.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/collections.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { Collection, ListResult } from '../models/index.js';
 
@@ -9,9 +10,14 @@ export class CollectionsApi {
 
   /**
    * List all collections in an app.
+   *
+   * The server answers with every collection as a bare array; it is
+   * returned as one full page.
    */
   async listCollections(orgId: string, appId: string): Promise<ListResult<Collection>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/collections`);
+    return pageOf(
+      await this.c.get<ListResult<Collection> | Collection[]>(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/collections`),
+    );
   }
 
   /**
