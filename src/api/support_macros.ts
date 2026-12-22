@@ -1,6 +1,7 @@
 // Generated from copepod-rust-sdk src/api/support_macros.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/support_macros.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { ListResult, SupportMacro } from '../models/index.js';
 
@@ -11,7 +12,7 @@ export class SupportMacrosApi {
    * List support macros for an organization.
    */
   async listMacros(orgId: string): Promise<ListResult<SupportMacro>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/support/macros`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/support/macros`));
   }
 
   /**

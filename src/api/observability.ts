@@ -2,6 +2,7 @@
 // scripts/port-rust/manual/observability.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
 import type { JsonValue } from '../core/json.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { Alert, ErrorGroup, ListResult } from '../models/index.js';
 
@@ -12,7 +13,7 @@ export class ObservabilityApi {
    * List error groups for an app.
    */
   async listErrors(appId: string): Promise<ListResult<ErrorGroup>> {
-    return this.c.get(`api/platform/apps/${seg('app_id', appId)}/errors`);
+    return pageOf(await this.c.get(`api/platform/apps/${seg('app_id', appId)}/errors`));
   }
 
   /**
@@ -33,7 +34,7 @@ export class ObservabilityApi {
    * List alert rules for an app.
    */
   async listAlerts(appId: string): Promise<ListResult<Alert>> {
-    return this.c.get(`api/platform/apps/${seg('app_id', appId)}/alerts`);
+    return pageOf(await this.c.get(`api/platform/apps/${seg('app_id', appId)}/alerts`));
   }
 
   /**

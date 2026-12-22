@@ -3,6 +3,7 @@
 import type { CopepodCore } from '../core/client.js';
 import { CopepodError } from '../core/errors.js';
 import type { JsonValue } from '../core/json.js';
+import { pageOf } from '../core/list.js';
 import { seg, validateSegment } from '../core/path.js';
 import type { QueryParams } from '../core/path.js';
 import type { UploadData } from './files.js';
@@ -41,7 +42,7 @@ export class TicketsApi {
    */
   async listAppTickets(orgId: string, appId: string): Promise<ListResult<Ticket>> {
     const path = `api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/tickets`;
-    return this.c.get(path);
+    return pageOf(await this.c.get(path));
   }
 
   /**
@@ -124,7 +125,7 @@ export class TicketsApi {
    * List all tickets (admin).
    */
   async listTickets(): Promise<ListResult<Ticket>> {
-    return this.c.get('api/platform/tickets');
+    return pageOf(await this.c.get('api/platform/tickets'));
   }
 
   /**
@@ -173,7 +174,7 @@ export class TicketsApi {
    * List support tickets for an organization.
    */
   async listSupportTickets(orgId: string): Promise<ListResult<Ticket>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/support/tickets`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/support/tickets`));
   }
 
   /**

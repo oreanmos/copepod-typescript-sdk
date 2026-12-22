@@ -44,7 +44,23 @@ export interface Plan {
   description?: string | null;
   price?: number | null;
   interval?: string | null;
-  features?: string[];
+  slug?: string | null;
+  /**
+   * In cents.
+   */
+  price_monthly?: number | null;
+  /**
+   * In cents.
+   */
+  price_yearly?: number | null;
+  currency?: string | null;
+  /**
+   * Free-form JSON: an object of settings, or a list of feature names.
+   */
+  features?: JsonValue;
+  limits?: JsonValue;
+  active?: boolean | null;
+  sort_order?: number | null;
 }
 
 export interface AppBillingCatalog {

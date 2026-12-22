@@ -2,6 +2,7 @@
 // scripts/port-rust/manual/logs.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
 import type { JsonValue } from '../core/json.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { ActionLog, ListResult, LogStats } from '../models/index.js';
 
@@ -12,7 +13,7 @@ export class LogsApi {
    * List action logs (with optional query parameters).
    */
   async listLogs(): Promise<ListResult<ActionLog>> {
-    return this.c.get('api/platform/logs');
+    return pageOf(await this.c.get('api/platform/logs'));
   }
 
   /**

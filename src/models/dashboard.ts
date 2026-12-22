@@ -12,7 +12,7 @@ export interface DashboardStats {
 }
 
 /**
- * A single metrics data point.
+ * A single metrics data point. No route answers with it; see `ServerMetricsPoint`.
  */
 export interface MetricsPoint {
   timestamp: string;
@@ -21,11 +21,76 @@ export interface MetricsPoint {
 }
 
 /**
- * Graph data for dashboard charts.
+ * Graph data for dashboard charts. No route answers with it; see `DashboardGraphs`.
  */
 export interface GraphData {
   label: string;
   points: MetricsPoint[];
+}
+
+/**
+ * Requests in one hour.
+ */
+export interface HourlyRequestCount {
+  /**
+   * The start of the hour, ISO 8601.
+   */
+  hour: string;
+  count: number;
+}
+
+/**
+ * Requests answered with one class of status.
+ */
+export interface StatusCount {
+  /**
+   * `2xx`, `4xx`, ...
+   */
+  status_group: string;
+  count: number;
+}
+
+/**
+ * Requests answered by one handler.
+ */
+export interface HandlerCount {
+  handler_group: string;
+  handler_action: string;
+  count: number;
+}
+
+/**
+ * Request counts over the last `hours`.
+ */
+export interface DashboardGraphs {
+  hours: number;
+  hourly_distribution: HourlyRequestCount[];
+  status_distribution: StatusCount[];
+  top_handlers: HandlerCount[];
+}
+
+/**
+ * One CPU and memory sample.
+ */
+export interface ServerMetricsPoint {
+  /**
+   * ISO 8601.
+   */
+  timestamp: string;
+  /**
+   * 0 to 100.
+   */
+  cpu_percent: number;
+  memory_used_bytes: number;
+  memory_total_bytes: number;
+}
+
+/**
+ * CPU and memory over the last `hours`.
+ */
+export interface ServerMetrics {
+  hours: number;
+  points: ServerMetricsPoint[];
 }
 
 /**

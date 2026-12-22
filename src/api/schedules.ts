@@ -1,6 +1,7 @@
 // Generated from copepod-rust-sdk src/api/schedules.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/schedules.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { ListResult, Schedule } from '../models/index.js';
 
@@ -11,7 +12,7 @@ export class SchedulesApi {
    * List schedules for an app.
    */
   async listSchedules(appId: string): Promise<ListResult<Schedule>> {
-    return this.c.get(`api/platform/apps/${seg('app_id', appId)}/schedules`);
+    return pageOf(await this.c.get(`api/platform/apps/${seg('app_id', appId)}/schedules`));
   }
 
   /**

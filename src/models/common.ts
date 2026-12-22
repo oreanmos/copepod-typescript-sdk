@@ -2,6 +2,9 @@
 
 /**
  * Paginated list response from the API.
+ *
+ * Some routes answer with a bare array or without the page fields. Those lists
+ * are complete, and read as one full page.
  */
 export interface ListResult<T> {
   page: number;

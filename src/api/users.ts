@@ -2,6 +2,7 @@
 // scripts/port-rust/manual/users.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
 import type { JsonValue } from '../core/json.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { ListResult, User } from '../models/index.js';
 
@@ -12,7 +13,7 @@ export class UsersApi {
    * List all platform users.
    */
   async listUsers(): Promise<ListResult<User>> {
-    return this.c.get('api/platform/users');
+    return pageOf(await this.c.get('api/platform/users'));
   }
 
   /**

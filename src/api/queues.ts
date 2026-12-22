@@ -1,6 +1,7 @@
 // Generated from copepod-rust-sdk src/api/queues.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/queues.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { ListResult, Queue } from '../models/index.js';
 
@@ -11,7 +12,7 @@ export class QueuesApi {
    * List queues for an app.
    */
   async listQueues(appId: string): Promise<ListResult<Queue>> {
-    return this.c.get(`api/platform/apps/${seg('app_id', appId)}/queues`);
+    return pageOf(await this.c.get(`api/platform/apps/${seg('app_id', appId)}/queues`));
   }
 
   /**

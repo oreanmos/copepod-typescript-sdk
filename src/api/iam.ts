@@ -1,6 +1,7 @@
 // Generated from copepod-rust-sdk src/api/iam.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/iam.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { IamRole, ListResult, PolicyBinding, ServiceAccount } from '../models/index.js';
 
@@ -11,7 +12,7 @@ export class IamApi {
    * List IAM roles for an organization.
    */
   async listIamRoles(orgId: string): Promise<ListResult<IamRole>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/roles`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/roles`));
   }
 
   /**
@@ -46,7 +47,7 @@ export class IamApi {
    * List policy bindings for an organization.
    */
   async listPolicyBindings(orgId: string): Promise<ListResult<PolicyBinding>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/policy-bindings`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/policy-bindings`));
   }
 
   /**
@@ -67,7 +68,7 @@ export class IamApi {
    * List service accounts for an organization.
    */
   async listServiceAccounts(orgId: string): Promise<ListResult<ServiceAccount>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/service-accounts`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/service-accounts`));
   }
 
   /**

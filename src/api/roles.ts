@@ -1,6 +1,7 @@
 // Generated from copepod-rust-sdk src/api/roles.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/roles.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { AppRole, ListResult, UserRole } from '../models/index.js';
 
@@ -11,7 +12,7 @@ export class RolesApi {
    * List roles for an app.
    */
   async listRoles(orgId: string, appId: string): Promise<ListResult<AppRole>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/roles`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/roles`));
   }
 
   /**
@@ -39,7 +40,7 @@ export class RolesApi {
    * List roles assigned to a user.
    */
   async listUserRoles(orgId: string, appId: string, userId: string): Promise<ListResult<UserRole>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/users/${seg('user_id', userId)}/roles`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/users/${seg('user_id', userId)}/roles`));
   }
 
   /**

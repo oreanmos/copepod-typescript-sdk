@@ -1,6 +1,7 @@
 // Generated from copepod-rust-sdk src/api/buckets.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/buckets.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { Bucket, ListResult } from '../models/index.js';
 
@@ -11,7 +12,7 @@ export class BucketsApi {
    * List buckets for an organization.
    */
   async listBuckets(orgId: string): Promise<ListResult<Bucket>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/buckets`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/buckets`));
   }
 
   /**

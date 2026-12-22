@@ -1,6 +1,7 @@
 // Generated from copepod-rust-sdk src/api/environments.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/environments.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { AppEnv, ConfigEntry, ListResult } from '../models/index.js';
 
@@ -11,7 +12,7 @@ export class EnvironmentsApi {
    * List environments for an app.
    */
   async listEnvs(appId: string): Promise<ListResult<AppEnv>> {
-    return this.c.get(`api/platform/apps/${seg('app_id', appId)}/envs`);
+    return pageOf(await this.c.get(`api/platform/apps/${seg('app_id', appId)}/envs`));
   }
 
   /**
@@ -32,7 +33,7 @@ export class EnvironmentsApi {
    * Get remote config entries for an app.
    */
   async getConfig(appId: string): Promise<ListResult<ConfigEntry>> {
-    return this.c.get(`api/platform/apps/${seg('app_id', appId)}/config`);
+    return pageOf(await this.c.get(`api/platform/apps/${seg('app_id', appId)}/config`));
   }
 
   /**

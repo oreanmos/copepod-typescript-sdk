@@ -1,7 +1,7 @@
 // Generated from copepod-rust-sdk src/api/dashboard.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/dashboard.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
-import type { DashboardStats, GraphData, OperationsSummary, ResourceInfo } from '../models/index.js';
+import type { DashboardGraphs, DashboardStats, OperationsSummary, ResourceInfo, ServerMetrics } from '../models/index.js';
 
 export class DashboardApi {
   constructor(private readonly c: CopepodCore) {}
@@ -16,14 +16,14 @@ export class DashboardApi {
   /**
    * Get dashboard graph data for the given number of hours.
    */
-  async getDashboardGraphs(hours: number): Promise<GraphData[]> {
+  async getDashboardGraphs(hours: number): Promise<DashboardGraphs> {
     return this.c.get(`api/platform/dashboard/graphs?hours=${hours}`);
   }
 
   /**
    * Get server metrics for the given number of hours.
    */
-  async getServerMetrics(hours: number): Promise<GraphData[]> {
+  async getServerMetrics(hours: number): Promise<ServerMetrics> {
     return this.c.get(`api/platform/dashboard/server-metrics?hours=${hours}`);
   }
 

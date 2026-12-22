@@ -2,6 +2,7 @@
 // scripts/port-rust/manual/apps.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
 import { CopepodError } from '../core/errors.js';
+import { pageOf } from '../core/list.js';
 import { seg, withQuery } from '../core/path.js';
 import type { ApiKey, ApiKeyCreate, ApiKeyCreated, App, ListResult, RotateApiKeyRequest, RotateApiKeyResponse } from '../models/index.js';
 
@@ -15,7 +16,7 @@ export class AppsApi {
    * List all apps in an organization.
    */
   async listApps(orgId: string): Promise<ListResult<App>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/apps`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/apps`));
   }
 
   /**
