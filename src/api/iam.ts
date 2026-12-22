@@ -3,7 +3,7 @@
 import type { CopepodCore } from '../core/client.js';
 import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
-import type { IamRole, ListResult, PolicyBinding, ServiceAccount } from '../models/index.js';
+import type { IamRole, ListResult, PolicyBinding, ServiceAccount, ServiceAccountCreated } from '../models/index.js';
 
 export class IamApi {
   constructor(private readonly c: CopepodCore) {}
@@ -72,9 +72,9 @@ export class IamApi {
   }
 
   /**
-   * Create a service account.
+   * Create a service account. The answer holds its API key, which is shown only here.
    */
-  async createServiceAccount(orgId: string, body: object): Promise<ServiceAccount> {
+  async createServiceAccount(orgId: string, body: object): Promise<ServiceAccountCreated> {
     return this.c.post(`api/platform/orgs/${seg('org_id', orgId)}/service-accounts`, body);
   }
 

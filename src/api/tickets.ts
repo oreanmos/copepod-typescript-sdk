@@ -7,8 +7,19 @@ import { pageOf } from '../core/list.js';
 import { seg, validateSegment } from '../core/path.js';
 import type { QueryParams } from '../core/path.js';
 import type { UploadData } from './files.js';
-import type { ItemsResponse, ListResult, Ticket, TicketAttachment, TicketComment, TicketListQuery, TicketStats } from '../models/index.js';
+import type { ItemsResponse, ListResult, SupportTicketDetail, Ticket, TicketAttachment, TicketComment, TicketListQuery, TicketStats } from '../models/index.js';
 
+// Support tickets name people `created_by`, `assigned_to` and `author_id`, and a comment's text `body`; the Rust SDK's names are filled in.
+function supportTicket(raw: Ticket & { created_by?: string; assigned_to?: string | null }): Ticket {
+  return { ...raw, user_id: raw.user_id ?? raw.created_by, assigned_to_id: raw.assigned_to_id ?? raw.assigned_to };
+}
+function supportComment(raw: TicketComment & { author_id?: string; body?: string }): TicketComment {
+  return { ...raw, user_id: raw.user_id ?? raw.author_id, content: raw.content ?? raw.body };
+}
+function supportPath(orgId: string, ticketId?: string): string {
+  const all = `api/platform/orgs/${seg('org_id', orgId)}/support/tickets`;
+  return ticketId === undefined ? all : `${all}/${seg('ticket_id', ticketId)}`;
+}
 function ticketQuery(q: TicketListQuery): QueryParams {
   return [
     ['page', q.page],
@@ -174,35 +185,45 @@ export class TicketsApi {
    * List support tickets for an organization.
    */
   async listSupportTickets(orgId: string): Promise<ListResult<Ticket>> {
-    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/support/tickets`));
+    const page = pageOf<Ticket>(await this.c.get(supportPath(orgId)));
+    return { ...page, items: page.items.map(supportTicket) };
   }
 
   /**
    * Create a support ticket for an organization.
    */
   async createSupportTicket(orgId: string, body: object): Promise<Ticket> {
-    return this.c.post(`api/platform/orgs/${seg('org_id', orgId)}/support/tickets`, body);
+    return supportTicket(await this.c.post<Ticket>(supportPath(orgId), body));
   }
 
   /**
-   * Get a support ticket by ID.
+   * Get a support ticket by ID. `Self::get_support_ticket_with_comments` keeps the comments.
    */
   async getSupportTicket(orgId: string, ticketId: string): Promise<Ticket> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/support/tickets/${seg('ticket_id', ticketId)}`);
+    return (await this.getSupportTicketWithComments(orgId, ticketId)).ticket;
+  }
+
+  /**
+   * Get a support ticket and its comments.
+   */
+  async getSupportTicketWithComments(orgId: string, ticketId: string): Promise<SupportTicketDetail> {
+    const raw = await this.c.get<SupportTicketDetail>(supportPath(orgId, ticketId));
+    return { ticket: supportTicket(raw.ticket), comments: (raw.comments ?? []).map(supportComment) };
   }
 
   /**
    * Update a support ticket.
    */
   async updateSupportTicket(orgId: string, ticketId: string, body: object): Promise<Ticket> {
-    return this.c.patch(`api/platform/orgs/${seg('org_id', orgId)}/support/tickets/${seg('ticket_id', ticketId)}`, body);
+    return supportTicket(await this.c.patch<Ticket>(supportPath(orgId, ticketId), body));
   }
 
   /**
    * Add a comment to a support ticket.
    */
+  /** Add a comment to a support ticket; the body is `{ body }`. */
   async addSupportComment(orgId: string, ticketId: string, body: object): Promise<TicketComment> {
-    return this.c.post(`api/platform/orgs/${seg('org_id', orgId)}/support/tickets/${seg('ticket_id', ticketId)}/comment`, body);
+    return supportComment(await this.c.post<TicketComment>(`${supportPath(orgId, ticketId)}/comment`, body));
   }
 
   /**

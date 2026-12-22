@@ -6,14 +6,21 @@
 export interface AuthResponse {
   token: string;
   refresh_token: string;
+  /**
+   * The signed-in person. A platform sign-in sends this as `user`, an app sign-in as
+   * `record`; both are read here.
+   */
   user: User;
 }
 
 /**
- * MFA challenge returned when MFA is required.
+ * MFA challenge returned when MFA is required. `Debug` leaves the token out.
  */
 export interface MfaChallenge {
   mfa_required: boolean;
+  /**
+   * Finishes the sign-in together with a code. Short-lived.
+   */
   mfa_token: string;
 }
 
@@ -51,8 +58,25 @@ export interface User {
   id: string;
   email: string;
   name?: string | null;
+  /**
+   * A platform user sends a bool, an app record sends 0 or 1.
+   */
   verified?: boolean;
+  /**
+   * An app record's own `avatar` field. A platform user has `User::avatar_url`.
+   */
   avatar?: string | null;
-  created: string;
-  updated: string;
+  /**
+   * The picture of a platform user.
+   */
+  avatar_url?: string | null;
+  /**
+   * The Unix epoch when absent: a platform sign-in answer sends only `id`, `email` and
+   * `name`; read `get_me` for the dates.
+   */
+  created?: string;
+  /**
+   * As `User::created`.
+   */
+  updated?: string;
 }

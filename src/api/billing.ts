@@ -8,6 +8,10 @@ import { validateIdempotencyKey } from '../core/validate.js';
 import { validateConsentText } from './audience.js';
 import type { AiUsageCheckRequest, AiUsageCheckResponse, AiUsageReportRequest, AiUsageReportResponse, AiUsageStatus, AppBillingCatalog, AppBillingSettings, AppBillingSettingsUpdate, AppPlanChangePreview, AppPlanChangeRequest, AppPlanChangeResponse, AuthResponse, BillingIntentCheckoutRequest, BillingIntentCheckoutResponse, BillingIntentCreate, BillingIntentResponse, CheckoutSession, DiscountCampaign, DiscountCampaignInput, Plan, RegisterWithBillingIntentRequest, Subscription } from '../models/index.js';
 
+function checkoutSession(raw: { payment_id: string; checkout_url: string }): CheckoutSession {
+  return { ...raw, id: raw.payment_id, url: raw.checkout_url };
+}
+
 export class BillingApi {
   constructor(private readonly c: CopepodCore) {}
 
@@ -15,14 +19,41 @@ export class BillingApi {
    * Get billing/subscription status for an organization.
    */
   async getBillingStatus(orgId: string): Promise<Subscription> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/billing`);
+    const raw = await this.c.get<Omit<Subscription, 'plan_id'> & { plan: string }>(`api/platform/orgs/${seg('org_id', orgId)}/billing`);
+    return { ...raw, plan_id: raw.plan };
   }
 
   /**
-   * Create a checkout session for an organization.
+   * Create a checkout session for an organization; the body is a `crate::OrgCheckoutRequest`.
+   *
+   * `idempotency_key` is 1-160 ASCII letters, digits or `.:_-`. Keep it with the order: after a lost
+   * response or a 503 `billing_reconciliation_required`, send the same key and body again, because
+   * a new key can charge twice.
    */
+  /**
+   * Create a checkout session for an organization; the body is an {@link OrgCheckoutRequest}.
+   *
+   * `idempotencyKey` is 1-160 ASCII letters, digits or `.:_-`. Keep it with the order: after a lost response or a
+   * 503 `billing_reconciliation_required`, send the same key and body again, because a new key can charge twice.
+   */
+  async createCheckoutIdempotent(orgId: string, idempotencyKey: string, body: object): Promise<CheckoutSession> {
+    validateIdempotencyKey(idempotencyKey);
+    return checkoutSession(
+      await this.c.json({
+        method: 'POST',
+        path: `api/platform/orgs/${seg('org_id', orgId)}/billing/checkout`,
+        headers: { 'Idempotency-Key': idempotencyKey },
+        json: body,
+      }),
+    );
+  }
+
+  /**
+   * Create a checkout session without an `Idempotency-Key`, which the server refuses with 400.
+   */
+  /** @deprecated It sends no `Idempotency-Key`, which the server refuses with 400; use {@link createCheckoutIdempotent}. */
   async createCheckout(orgId: string, body: object): Promise<CheckoutSession> {
-    return this.c.post(`api/platform/orgs/${seg('org_id', orgId)}/billing/checkout`, body);
+    return checkoutSession(await this.c.post(`api/platform/orgs/${seg('org_id', orgId)}/billing/checkout`, body));
   }
 
   /**
@@ -95,6 +126,7 @@ export class BillingApi {
   async updateAppBillingSettings(orgId: string, appId: string, body: AppBillingSettingsUpdate | AppBillingSettings): Promise<AppBillingSettings> {
     return this.c.put(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/billing/settings`, body);
   }
+// The server names the plan `plan` and the payment `payment_id` and `checkout_url`; the Rust SDK's names are filled in.
 
   /**
    * List app discount campaigns.
@@ -184,14 +216,31 @@ export class BillingApi {
   /**
    * Submit an app-user plan change using the caller's app-user bearer token.
    *
+   * `idempotency_key` is 1-160 ASCII letters, digits or `.:_-`. Keep it with the order: after a lost
+   * response or a 503 `billing_reconciliation_required`, send the same key and body again, because
+   * a new key can charge twice.
+   *
    * A 503 `billing_reconciliation_required` (`crate::CopepodError::is_billing_reconciliation_required`;
    * older servers send the 503 without a code) means the outcome at the payment provider is
-   * unknown: check it, then send the same request again. A `redirect_url` is checked as on
-   * checkout (400 with no code if not HTTPS, 422 `redirect_url_not_allowed` if the origin is
-   * not allowed).
+   * unknown. A `redirect_url` is checked as on checkout (400 with no code if not HTTPS, 422
+   * `redirect_url_not_allowed` if the origin is not allowed).
    */
+  async changeAppUserPlanIdempotent(orgId: string, appId: string, collection: string, idempotencyKey: string, body: AppPlanChangeRequest): Promise<AppPlanChangeResponse> {
+    validateIdempotencyKey(idempotencyKey);
+    return this.c.json({
+      method: 'POST',
+      path: `${base(orgId, appId)}/auth/${seg('collection', collection)}/me/subscription/change`,
+      headers: { 'Idempotency-Key': idempotencyKey },
+      json: body,
+    });
+  }
+
+  /**
+   * Submit an app-user plan change without an `Idempotency-Key`, which the server refuses with 400.
+   */
+  /** @deprecated It sends no `Idempotency-Key`, which the server refuses with 400; use {@link changeAppUserPlanIdempotent}. */
   async changeAppUserPlan(orgId: string, appId: string, collection: string, body: AppPlanChangeRequest): Promise<AppPlanChangeResponse> {
-    return this.c.post(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/auth/${seg('collection', collection)}/me/subscription/change`, body);
+    return this.c.post(`${base(orgId, appId)}/auth/${seg('collection', collection)}/me/subscription/change`, body);
   }
 
   /**

@@ -21,3 +21,9 @@ function nodeInt(nodeId: number): number {
   if (!Number.isSafeInteger(nodeId) || nodeId < 0) throw CopepodError.invalidArgument('node_id must be a non-negative integer');
   return nodeId;
 }
+// A single node makes the moves at once and sends `executed`; a cluster queues them and sends `accepted`.
+// @method executeRebalance
+  async executeRebalance(): Promise<RebalanceExecutionResponse> {
+    const raw = await this.c.post<Partial<RebalanceExecutionResponse> & { executed?: number; message: string }>('api/platform/cluster/rebalance/execute', {});
+    return { ...raw, accepted: raw.accepted ?? raw.executed ?? 0, move_ids: raw.move_ids ?? [], skipped: raw.skipped ?? [] };
+  }

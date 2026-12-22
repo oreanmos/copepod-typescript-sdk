@@ -200,10 +200,16 @@ export interface RebalanceSkippedMove {
   reason: string;
 }
 
+/**
+ * What a rebalance did: a cluster queues the moves, a single node makes them at once.
+ */
 export interface RebalanceExecutionResponse {
+  /**
+   * Moves queued by a cluster, or made by a single node (`executed` on the wire).
+   */
   accepted: number;
-  move_ids: string[];
-  skipped: RebalanceSkippedMove[];
+  move_ids?: string[];
+  skipped?: RebalanceSkippedMove[];
   message: string;
 }
 

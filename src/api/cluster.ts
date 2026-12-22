@@ -9,6 +9,7 @@ function nodeInt(nodeId: number): number {
   if (!Number.isSafeInteger(nodeId) || nodeId < 0) throw CopepodError.invalidArgument('node_id must be a non-negative integer');
   return nodeId;
 }
+// A single node makes the moves at once and sends `executed`; a cluster queues them and sends `accepted`.
 
 export class ClusterApi {
   constructor(private readonly c: CopepodCore) {}
@@ -128,7 +129,8 @@ export class ClusterApi {
    * Queue the current Raft rebalance suggestions as independent jobs.
    */
   async executeRebalance(): Promise<RebalanceExecutionResponse> {
-    return this.c.post('api/platform/cluster/rebalance/execute', {  });
+    const raw = await this.c.post<Partial<RebalanceExecutionResponse> & { executed?: number; message: string }>('api/platform/cluster/rebalance/execute', {});
+    return { ...raw, accepted: raw.accepted ?? raw.executed ?? 0, move_ids: raw.move_ids ?? [], skipped: raw.skipped ?? [] };
   }
 
   /**

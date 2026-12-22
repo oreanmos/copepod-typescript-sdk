@@ -9,10 +9,12 @@ export class CdnApi {
   constructor(private readonly c: CopepodCore) {}
 
   /**
-   * Get CDN rules for an app.
+   * Get CDN rules for an app; `None` until the first `Self::update_cdn_rules`.
    */
-  async getCdnRules(appId: string): Promise<CdnRule> {
-    return this.c.get(`api/platform/apps/${seg('app_id', appId)}/cdn`);
+  /** Get CDN rules for an app; null until the first {@link updateCdnRules}. */
+  async getCdnRules(appId: string): Promise<CdnRule | null> {
+    const answer = await this.c.get<{ cdn: CdnRule | null }>(`api/platform/apps/${seg('app_id', appId)}/cdn`);
+    return answer.cdn;
   }
 
   /**

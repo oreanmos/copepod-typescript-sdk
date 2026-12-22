@@ -4,13 +4,17 @@ import type { JsonObject, JsonValue } from '../core/json.js';
 /**
  * An entry in the audit log.
  */
+/**
+ * An entry in the audit log, as an item of `listAuditLogs`.
+ */
 export interface AuditLogEntry {
   id: string;
-  user_id?: string | null;
+  actor_id?: string | null;
+  actor_type?: string | null;
   action: string;
-  resource_type?: string | null;
+  resource_type: string;
   resource_id?: string | null;
-  metadata?: JsonValue | null;
-  ip_address?: string | null;
-  created_at: string;
+  metadata?: JsonValue;
+  ip?: string | null;
+  created: string;
 }

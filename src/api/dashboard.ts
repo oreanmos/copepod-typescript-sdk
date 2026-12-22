@@ -31,7 +31,8 @@ export class DashboardApi {
    * Get server resource usage information.
    */
   async getResources(): Promise<ResourceInfo> {
-    return this.c.get('api/platform/dashboard/resources');
+    const raw = await this.c.get<Omit<ResourceInfo, 'disk'> & { disk?: { path: string; total_bytes: number; used_bytes: number; available_bytes: number }[] }>('api/platform/dashboard/resources');
+    return { ...raw, disk: (raw.disk ?? []).map((d) => ({ ...d, total: d.total_bytes, used: d.used_bytes, available: d.available_bytes })) };
   }
 
   /**

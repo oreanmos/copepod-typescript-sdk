@@ -11,6 +11,9 @@ export interface Ticket {
   app_name?: string | null;
   app_slug?: string | null;
   org_id?: string;
+  /**
+   * A support ticket has it as `created_by` on the wire.
+   */
   user_id?: string;
   user_email?: string;
   user_name?: string;
@@ -25,6 +28,9 @@ export interface Ticket {
   error_url?: string | null;
   user_agent?: string | null;
   context?: JsonValue;
+  /**
+   * A support ticket has it as `assigned_to` on the wire.
+   */
   assigned_to_id?: string | null;
   assigned_to_name?: string | null;
   internal_notes?: string | null;
@@ -72,12 +78,23 @@ export interface TicketUpdate {
 export interface TicketComment {
   id: string;
   ticket_id?: string;
+  /**
+   * On a support ticket it is `author_id` on the wire.
+   */
   user_id?: string;
   user_name?: string;
   content?: string;
   is_from_support?: boolean;
   is_internal?: boolean;
   created?: string;
+}
+
+/**
+ * A support ticket and its comments.
+ */
+export interface SupportTicketDetail {
+  ticket: Ticket;
+  comments?: TicketComment[];
 }
 
 /**
