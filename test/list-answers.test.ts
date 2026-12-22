@@ -84,6 +84,21 @@ describe('answers with another shape than a page', () => {
   });
 });
 
+describe('app users and logs', () => {
+  it('getAppUser unwraps the user from its roles, stats and achievements', async () => {
+    const { c } = at({ user: { id: 'u1', email: 'a@x.test' }, roles: [], stats: {}, achievements: [] });
+    expect(await c.appUsers.getAppUser('o1', 'a1', 'u1')).toEqual({ id: 'u1', email: 'a@x.test' });
+  });
+
+  it('a log entry keeps the server names, with action and ip filled in', async () => {
+    const log = { id: 'l1', handler_group: 'collections', handler_action: 'list', ip_address: '203.0.113.7', status_code: 200, created: 't' };
+    const read = { ...log, action: 'list', ip: '203.0.113.7' };
+    const page = { page: 1, per_page: 50, total_items: 135, total_pages: 3 };
+    expect(await at({ ...page, items: [log] }).c.logs.listLogs()).toEqual({ ...page, items: [read] });
+    expect(await at(log).c.logs.getLog('l1')).toEqual(read);
+  });
+});
+
 describe('a collection', () => {
   const wire = { id: 'c1', app_id: 'a1', name: 'notes', type: 'base', schema: [{ name: 'title', type: 'text' }], created: 't', updated: 't' };
 
