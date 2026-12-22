@@ -2,6 +2,7 @@
 // scripts/port-rust/manual/jobs.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
 import type { JsonValue } from '../core/json.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { Job, ListResult } from '../models/index.js';
 
@@ -12,7 +13,7 @@ export class JobsApi {
    * List jobs for an app.
    */
   async listJobs(appId: string): Promise<ListResult<Job>> {
-    return this.c.get(`api/platform/apps/${seg('app_id', appId)}/jobs`);
+    return pageOf(await this.c.get(`api/platform/apps/${seg('app_id', appId)}/jobs`));
   }
 
   /**

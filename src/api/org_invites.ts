@@ -2,6 +2,7 @@
 // scripts/port-rust/manual/org_invites.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
 import type { JsonValue } from '../core/json.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { ListResult, OrgInvite } from '../models/index.js';
 
@@ -12,7 +13,7 @@ export class OrgInvitesApi {
    * List pending invites for an organization.
    */
   async listInvites(orgId: string): Promise<ListResult<OrgInvite>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/invites`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/invites`));
   }
 
   /**

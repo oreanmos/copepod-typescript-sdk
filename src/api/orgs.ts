@@ -1,6 +1,7 @@
 // Generated from copepod-rust-sdk src/api/orgs.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/orgs.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { ListResult, Org, OrgMember } from '../models/index.js';
 
@@ -11,7 +12,7 @@ export class OrgsApi {
    * List all organizations.
    */
   async listOrgs(): Promise<ListResult<Org>> {
-    return this.c.get('api/platform/orgs');
+    return pageOf(await this.c.get('api/platform/orgs'));
   }
 
   /**
@@ -46,7 +47,7 @@ export class OrgsApi {
    * List members of an organization.
    */
   async listOrgMembers(orgId: string): Promise<ListResult<OrgMember>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/members`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/members`));
   }
 
   /**

@@ -2,6 +2,7 @@
 // scripts/port-rust/manual/entitlements.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
 import type { JsonValue } from '../core/json.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { Entitlement, ListResult } from '../models/index.js';
 
@@ -12,7 +13,7 @@ export class EntitlementsApi {
    * Get entitlements for an organization.
    */
   async getEntitlements(orgId: string): Promise<ListResult<Entitlement>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/entitlements`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/entitlements`));
   }
 
   /**

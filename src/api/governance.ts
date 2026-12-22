@@ -1,6 +1,7 @@
 // Generated from copepod-rust-sdk src/api/governance.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/governance.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { DsarRequest, ExportJob, ListResult, RetentionPolicy } from '../models/index.js';
 
@@ -11,7 +12,7 @@ export class GovernanceApi {
    * List retention policies for an organization.
    */
   async listRetentionPolicies(orgId: string): Promise<ListResult<RetentionPolicy>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/retention`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/retention`));
   }
 
   /**
@@ -39,7 +40,7 @@ export class GovernanceApi {
    * List data export jobs.
    */
   async listExports(orgId: string): Promise<ListResult<ExportJob>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/exports`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/exports`));
   }
 
   /**
@@ -60,7 +61,7 @@ export class GovernanceApi {
    * List DSAR requests.
    */
   async listDsarRequests(orgId: string): Promise<ListResult<DsarRequest>> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/dsar`);
+    return pageOf(await this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/dsar`));
   }
 
   /**

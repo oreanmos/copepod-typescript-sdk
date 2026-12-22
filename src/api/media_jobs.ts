@@ -1,6 +1,7 @@
 // Generated from copepod-rust-sdk src/api/media_jobs.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/media_jobs.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { ListResult, MediaJob } from '../models/index.js';
 
@@ -11,7 +12,7 @@ export class MediaJobsApi {
    * List media jobs for an app.
    */
   async listMediaJobs(appId: string): Promise<ListResult<MediaJob>> {
-    return this.c.get(`api/platform/apps/${seg('app_id', appId)}/media/jobs`);
+    return pageOf(await this.c.get(`api/platform/apps/${seg('app_id', appId)}/media/jobs`));
   }
 
   /**

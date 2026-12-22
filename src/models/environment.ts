@@ -18,7 +18,10 @@ export interface AppEnvCreate {
 
 export interface ConfigEntry {
   id: string;
-  app_id: string;
+  /**
+   * Empty in the list of an app, which leaves it out.
+   */
+  app_id?: string;
   env: string;
   key: string;
   value: string;

@@ -29,6 +29,7 @@ const CORE_VALUES = {
   looksLikeEmailAddress: '../core/validate.js', validateLocale: '../core/validate.js',
   CopepodError: '../core/errors.js',
   base: '../core/routes.js', appBase: '../core/routes.js',
+  pageOf: '../core/list.js',
 };
 const problems = [];
 const HEADER = '// Ported from copepod-rust-sdk (src/models). Wire names are kept: fields are snake_case.\n\n';
@@ -251,6 +252,8 @@ function renderModule(m) {
     if (override) {
       out += override + '\n\n';
     } else if (body) {
+      // Not every list route answers with a page object, whatever Rust's return type is called.
+      if (/^ListResult</.test(ret.ts)) body.push(body.pop().replace(/^return (this\.c\.\w+\(.*\));$/s, 'return pageOf(await $1);'));
       out += `  async ${sig}: Promise<${ret.ts}> {\n${body.map((l) => `    ${l}`).join('\n')}\n  }\n\n`;
     } else {
       stillStubbed.push(`${m.mod}::${name}`);

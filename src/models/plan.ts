@@ -28,7 +28,10 @@ export interface PlanUpdate {
 
 export interface Entitlement {
   id: string;
-  org_id: string;
+  /**
+   * Empty in the list of an organisation, which leaves it out.
+   */
+  org_id?: string;
   feature_key: string;
   limit_value: string;
   source: string;

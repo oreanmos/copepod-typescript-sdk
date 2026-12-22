@@ -1,6 +1,7 @@
 // Generated from copepod-rust-sdk src/api/plans.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/plans.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
+import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
 import type { ListResult, Plan } from '../models/index.js';
 
@@ -11,7 +12,7 @@ export class PlansApi {
    * List all plans (admin).
    */
   async listPlansAdmin(): Promise<ListResult<Plan>> {
-    return this.c.get('api/platform/plans');
+    return pageOf(await this.c.get('api/platform/plans'));
   }
 
   /**

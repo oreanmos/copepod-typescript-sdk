@@ -2,7 +2,7 @@
 // scripts/port-rust/manual/billing.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
 import type { JsonValue } from '../core/json.js';
-import { seg } from '../core/path.js';
+import { seg, validateSegment } from '../core/path.js';
 import { base } from '../core/routes.js';
 import { validateIdempotencyKey } from '../core/validate.js';
 import { validateConsentText } from './audience.js';
@@ -26,10 +26,13 @@ export class BillingApi {
   }
 
   /**
-   * List available plans for an organization.
+   * List available plans for an organization: the platform's plans, which are
+   * the same for every one. The server has no plan list below an
+   * organization, so `org_id` is checked but not sent.
    */
   async listPlans(orgId: string): Promise<Plan[]> {
-    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/billing/plans`);
+    validateSegment('org_id', orgId);
+    return this.c.get('api/platform/plans');
   }
 
   /**
