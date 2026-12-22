@@ -70,4 +70,20 @@ describe('answers as the server sends them', () => {
       ['DELETE', '/api/platform/apps/a1/config', '?key=theme&env=staging'],
     ]);
   });
+
+  it('paid changes send the caller\'s key', async () => {
+    const { c, seen } = at({ payment_id: 'tr_1', checkout_url: 'https://pay.example/tr_1' });
+    expect(await c.billing.createCheckoutIdempotent('o1', 'order-1', {})).toMatchObject({ id: 'tr_1' });
+    await c.billing.changeAppUserPlanIdempotent('o1', 'a1', 'users', 'order-1', { target_plan: 'pro' } as never);
+    await c.addons.addSubscriptionAddonIdempotent('o1', 'a1', 'export', 'order-1');
+    await c.addons.cancelSubscriptionAddonIdempotent('o1', 'a1', 'export', 'order-1');
+    const app = '/api/platform/orgs/o1/apps/a1';
+    expect(seen.map((s) => [s.method, s.url.pathname, s.headers.get('idempotency-key')])).toEqual([
+      ['POST', '/api/platform/orgs/o1/billing/checkout', 'order-1'],
+      ['POST', `${app}/auth/users/me/subscription/change`, 'order-1'],
+      ['POST', `${app}/subscription/addons`, 'order-1'],
+      ['DELETE', `${app}/subscription/addons/export`, 'order-1'],
+    ]);
+    await expect(c.billing.createCheckoutIdempotent('o1', 'not a key', {})).rejects.toMatchObject({ kind: 'invalid_argument' });
+  });
 });
