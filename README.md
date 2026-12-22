@@ -357,8 +357,7 @@ Most of `src/models` and `src/api` is generated from the Rust SDK
   server's surface OpenAPI.
 
 Where the Rust SDK calls a route the server does not serve, this SDK follows
-the server (as the Dart SDK does): `PATCH settings`, and MFA enrolment through
-`mfa/enroll` and `mfa/confirm-enroll`.
+the server, as the Dart SDK does.
 
 ## Development
 

@@ -16,9 +16,9 @@ export class SettingsApi {
   }
 
   /**
-   * Update platform-wide settings (admin).
+   * Update platform-wide settings (admin). The body is `{ "settings": { key: value } }` with
+   * string values; only the keys in it change.
    */
-  /** Change instance settings; only the keys in `body` change. The server routes `PATCH` (the Rust SDK sends `PUT`). */
   async updatePlatformSettings(body: object): Promise<JsonValue> {
     return this.c.patch('api/platform/settings', body);
   }

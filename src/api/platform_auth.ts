@@ -58,22 +58,20 @@ export class PlatformAuthApi {
   }
 
   /**
-   * Start MFA setup (returns provisioning URI, secret, etc.).
+   * Start MFA setup: the same as `Self::mfa_enroll`.
    */
   /**
-   * @deprecated The server has no `auth/mfa/setup` (the Rust SDK's route
-   * answers 404); this calls {@link mfaEnroll}, as the Dart SDK does.
+   * @deprecated The server has no `auth/mfa/setup`; this calls {@link mfaEnroll}.
    */
   async mfaSetup(): Promise<JsonValue> {
     return this.mfaEnroll();
   }
 
   /**
-   * Enable MFA with a TOTP code.
+   * Enable MFA with a TOTP code: the same as `Self::mfa_confirm_enroll`.
    */
   /**
-   * @deprecated The server has no `auth/mfa/enable` (the Rust SDK's route
-   * answers 404); this calls {@link mfaConfirmEnroll}, as the Dart SDK does.
+   * @deprecated The server has no `auth/mfa/enable`; this calls {@link mfaConfirmEnroll}.
    */
   async mfaEnable(code: string): Promise<void> {
     await this.mfaConfirmEnroll(code);
@@ -123,7 +121,8 @@ export class PlatformAuthApi {
   }
 
   /**
-   * Enroll in MFA (platform user).
+   * Enroll in MFA (platform user). Answers `{qr_svg, totp_uri, recovery_codes}`; MFA is on
+   * after `Self::mfa_confirm_enroll`.
    */
   async mfaEnroll(): Promise<JsonValue> {
     return this.c.post('api/platform/auth/mfa/enroll', {  });
