@@ -29,14 +29,15 @@ export class LogsApi {
   }
 
   /**
-   * Get aggregated log statistics.
+   * Get aggregated log statistics. The series cover the last 24 hours.
    */
   async getLogStats(): Promise<LogStats> {
     return this.c.get('api/platform/logs/stats');
   }
 
   /**
-   * Clean up logs older than the given number of days.
+   * Delete logs older than the given number of days. Answers
+   * `{deleted, retention_days}`.
    */
   /** Delete log entries older than `days` (`DELETE logs/cleanup?days=`, as the server routes it). */
   async cleanupLogs(days: number): Promise<JsonValue> {

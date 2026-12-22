@@ -3,7 +3,6 @@
 import type { CopepodCore } from '../core/client.js';
 import type { JsonValue } from '../core/json.js';
 import { seg } from '../core/path.js';
-import { appBase } from '../core/routes.js';
 import type { ActionEntry } from '../models/index.js';
 
 export class ActionsApi {
@@ -18,19 +17,19 @@ export class ActionsApi {
   }
 
   /**
-   * Get the action permission matrix for an app.
+   * Get the action permission matrix for an app: an array with one row per action
+   * (`action_key`, `name`, `handler_group`, `is_public`, `allowed_role_ids`).
    */
   async getActionMatrix(orgId: string, appId: string): Promise<JsonValue> {
-    return this.c.get(`${appBase(orgId, appId)}/action-matrix`);
+    return this.c.get(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/action-matrix`);
   }
 
   /**
    * Update an action-role mapping in the permission matrix.
    */
   async updateActionMatrix(orgId: string, appId: string, actionKey: string, body: object): Promise<JsonValue> {
-    return this.c.put(`${appBase(orgId, appId)}/action-matrix/${seg('action_key', actionKey)}`, body);
+    return this.c.put(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/action-matrix/${seg('action_key', actionKey)}`, body);
   }
-// The server names an action's key `action_key` and its group `handler_group`; the older names are filled in.
 
   /**
    * Synchronize actions with the server.
