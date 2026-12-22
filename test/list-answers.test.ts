@@ -128,6 +128,18 @@ describe('app users and logs', () => {
     expect(written.seen[0]!.url.pathname).toBe('/api/platform/orgs/o1/apps/a1/action-matrix/records.create');
   });
 
+  it('platform MFA enrolment and settings use the routes the server has', async () => {
+    const setup = at({ qr_svg: '<svg/>', totp_uri: 'otpauth://totp/x', recovery_codes: [] });
+    await setup.c.platformAuth.mfaSetup();
+    expect([setup.seen[0]!.method, setup.seen[0]!.url.pathname]).toEqual(['POST', '/api/platform/auth/mfa/enroll']);
+    const enable = at({ message: 'MFA enabled' });
+    await enable.c.platformAuth.mfaEnable('123456');
+    expect([enable.seen[0]!.method, enable.seen[0]!.url.pathname]).toEqual(['POST', '/api/platform/auth/mfa/confirm-enroll']);
+    const settings = at({});
+    await settings.c.settings.updatePlatformSettings({ settings: { smtp_host: 'x' } });
+    expect([settings.seen[0]!.method, settings.seen[0]!.url.pathname]).toEqual(['PATCH', '/api/platform/settings']);
+  });
+
   it('cleanupLogs deletes, which is the route the server has', async () => {
     const { c, seen } = at({ deleted: 3, retention_days: 30 });
     await c.logs.cleanupLogs(30);

@@ -50,16 +50,14 @@ const PLATFORM = { kind: 'platform' } as const;
   }
 // @method mfaSetup
   /**
-   * @deprecated The server has no `auth/mfa/setup` (the Rust SDK's route
-   * answers 404); this calls {@link mfaEnroll}, as the Dart SDK does.
+   * @deprecated The server has no `auth/mfa/setup`; this calls {@link mfaEnroll}.
    */
   async mfaSetup(): Promise<JsonValue> {
     return this.mfaEnroll();
   }
 // @method mfaEnable
   /**
-   * @deprecated The server has no `auth/mfa/enable` (the Rust SDK's route
-   * answers 404); this calls {@link mfaConfirmEnroll}, as the Dart SDK does.
+   * @deprecated The server has no `auth/mfa/enable`; this calls {@link mfaConfirmEnroll}.
    */
   async mfaEnable(code: string): Promise<void> {
     await this.mfaConfirmEnroll(code);
