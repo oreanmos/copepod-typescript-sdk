@@ -1,0 +1,98 @@
+// List answers as a real server sends them: only some routes answer with a page object, others
+// with a bare array or with `{ items }` alone.
+import { describe, expect, it } from 'vitest';
+import type { CopepodClient } from '../src/index.js';
+import { client, json } from './helpers.js';
+
+const at = (body: unknown) => client(() => json(200, body), { token: 't' });
+const row = { id: 'x1' };
+
+const calls: [string, string, (c: CopepodClient) => Promise<unknown>][] = [
+  ['listOrgs', 'orgs', (c) => c.orgs.listOrgs()],
+  ['listApps', 'orgs/o1/apps', (c) => c.apps.listApps('o1')],
+  ['listOrgMembers', 'orgs/o1/members', (c) => c.orgs.listOrgMembers('o1')],
+  ['listInvites', 'orgs/o1/invites', (c) => c.orgInvites.listInvites('o1')],
+  ['listPlansAdmin', 'plans', (c) => c.plans.listPlansAdmin()],
+  ['listRoles', 'orgs/o1/apps/a1/roles', (c) => c.roles.listRoles('o1', 'a1')],
+  ['listUserRoles', 'orgs/o1/apps/a1/users/u1/roles', (c) => c.roles.listUserRoles('o1', 'a1', 'u1')],
+  ['listUsers', 'users', (c) => c.users.listUsers()],
+  ['listBuckets', 'orgs/o1/buckets', (c) => c.buckets.listBuckets('o1')],
+  ['getEntitlements', 'orgs/o1/entitlements', (c) => c.entitlements.getEntitlements('o1')],
+  ['listEnvs', 'apps/a1/envs', (c) => c.environments.listEnvs('a1')],
+  ['getConfig', 'apps/a1/config', (c) => c.environments.getConfig('a1')],
+  ['listRetentionPolicies', 'orgs/o1/retention', (c) => c.governance.listRetentionPolicies('o1')],
+  ['listExports', 'orgs/o1/exports', (c) => c.governance.listExports('o1')],
+  ['listDsarRequests', 'orgs/o1/dsar', (c) => c.governance.listDsarRequests('o1')],
+  ['listIamRoles', 'orgs/o1/roles', (c) => c.iam.listIamRoles('o1')],
+  ['listPolicyBindings', 'orgs/o1/policy-bindings', (c) => c.iam.listPolicyBindings('o1')],
+  ['listServiceAccounts', 'orgs/o1/service-accounts', (c) => c.iam.listServiceAccounts('o1')],
+  ['listJobs', 'apps/a1/jobs', (c) => c.jobs.listJobs('a1')],
+  ['listMediaJobs', 'apps/a1/media/jobs', (c) => c.mediaJobs.listMediaJobs('a1')],
+  ['listErrors', 'apps/a1/errors', (c) => c.observability.listErrors('a1')],
+  ['listAlerts', 'apps/a1/alerts', (c) => c.observability.listAlerts('a1')],
+  ['listQueues', 'apps/a1/queues', (c) => c.queues.listQueues('a1')],
+  ['listSchedules', 'apps/a1/schedules', (c) => c.schedules.listSchedules('a1')],
+  ['listMacros', 'orgs/o1/support/macros', (c) => c.supportMacros.listMacros('o1')],
+  ['listSupportTickets', 'orgs/o1/support/tickets', (c) => c.tickets.listSupportTickets('o1')],
+];
+
+describe('list answers', () => {
+  const full = { page: 1, per_page: 1, total_items: 1, total_pages: 1, items: [row] };
+
+  it.each(calls)('%s reads a bare array, items alone and a page object', async (_name, route, call) => {
+    for (const body of [[row], { items: [row] }]) {
+      const { c, seen } = at(body);
+      expect(await call(c)).toEqual(full);
+      expect(seen[0]!.url.pathname).toBe(`/api/platform/${route}`);
+    }
+    const page = { page: 2, per_page: 20, total_items: 21, total_pages: 2, items: [row] };
+    expect(await call(at(page).c)).toEqual(page);
+  });
+
+  it('refuses an answer without items', async () => {
+    await expect(at({ page: 1 }).c.orgs.listOrgs()).rejects.toMatchObject({ kind: 'decode' });
+  });
+});
+
+describe('answers with another shape than a page', () => {
+  it('listAchievements unwraps items', async () => {
+    expect(await at({ items: [{ id: 'h1', name: 'First' }] }).c.appUsers.listAchievements('o1', 'a1')).toEqual([{ id: 'h1', name: 'First' }]);
+  });
+
+  it('the dashboard series are one object each', async () => {
+    const graphs = await at({
+      hours: 24,
+      hourly_distribution: [{ hour: '2026-12-22T22:00:00Z', count: 55 }],
+      status_distribution: [{ status_group: '2xx', count: 50 }],
+      top_handlers: [{ handler_group: 'collections', handler_action: 'create', count: 2 }],
+    }).c.dashboard.getDashboardGraphs(24);
+    expect(graphs.hourly_distribution[0]?.count).toBe(55);
+    expect(graphs.top_handlers[0]?.handler_action).toBe('create');
+    const metrics = await at({
+      hours: 24,
+      points: [{ timestamp: '2026-12-22T22:32:59Z', cpu_percent: 5.1, memory_used_bytes: 1, memory_total_bytes: 2 }],
+    }).c.dashboard.getServerMetrics(24);
+    expect(metrics.points[0]?.cpu_percent).toBe(5.1);
+  });
+
+  it('billing.listPlans reads the platform plans', async () => {
+    const { c, seen } = at([{ id: 'plan_trial', name: 'Trial', slug: 'trial', price_monthly: 900, features: { highlighted: false } }]);
+    const [plan] = await c.billing.listPlans('o1');
+    expect(seen[0]!.url.pathname).toBe('/api/platform/plans');
+    expect(plan?.price_monthly).toBe(900);
+    await expect(c.billing.listPlans('../x')).rejects.toMatchObject({ kind: 'invalid_argument' });
+  });
+});
+
+describe('a collection', () => {
+  const wire = { id: 'c1', app_id: 'a1', name: 'notes', type: 'base', schema: [{ name: 'title', type: 'text' }], created: 't', updated: 't' };
+
+  it.each<[string, unknown, (c: CopepodClient) => Promise<unknown>]>([
+    ['listed', [wire], async (c) => (await c.collections.listCollections('o1', 'a1')).items[0]],
+    ['read', wire, (c) => c.collections.getCollection('o1', 'a1', 'c1')],
+    ['created', wire, (c) => c.collections.createCollection('o1', 'a1', {})],
+    ['updated', wire, (c) => c.collections.updateCollection('o1', 'a1', 'c1', {})],
+  ])('keeps its type and fields when %s, under both names', async (_how, body, call) => {
+    expect(await call(at(body).c)).toEqual({ ...wire, collection_type: 'base', fields: wire.schema });
+  });
+});
