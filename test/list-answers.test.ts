@@ -103,6 +103,31 @@ describe('app users and logs', () => {
     expect(await at([action]).c.actions.listActions()).toEqual([{ ...action, key: 'records.create', group: 'records' }]);
   });
 
+  it('getLogStats holds the totals and the series', async () => {
+    const answer = {
+      hours: 24,
+      stats: { total_requests: 136, success_count: 130, error_count: 5, exception_count: 1, avg_duration_ms: 2.5, requests_last_24h: 136, errors_last_24h: 6 },
+      hourly_distribution: [{ hour: '2026-12-22T22:00:00Z', count: 136 }],
+      status_distribution: [{ status_group: '2xx', count: 130 }],
+      top_handlers: [{ handler_group: 'roles', handler_action: 'list', count: 7 }],
+    };
+    const stats = await at(answer).c.logs.getLogStats();
+    // Typed, so `npm run typecheck` fails when the model and the server drift apart.
+    const total: number = stats.stats.total_requests;
+    expect(total).toBe(136);
+    expect(stats.top_handlers[0]?.handler_group).toBe('roles');
+  });
+
+  it('the action matrix is read and written at action-matrix', async () => {
+    const read = at([{ action_key: 'records.create', allowed_role_ids: ['r1'] }]);
+    await read.c.actions.getActionMatrix('o1', 'a1');
+    expect(read.seen[0]!.url.pathname).toBe('/api/platform/orgs/o1/apps/a1/action-matrix');
+    const written = at({ updated: true });
+    await written.c.actions.updateActionMatrix('o1', 'a1', 'records.create', { role_ids: ['r1'] });
+    expect(written.seen[0]!.method).toBe('PUT');
+    expect(written.seen[0]!.url.pathname).toBe('/api/platform/orgs/o1/apps/a1/action-matrix/records.create');
+  });
+
   it('cleanupLogs deletes, which is the route the server has', async () => {
     const { c, seen } = at({ deleted: 3, retention_days: 30 });
     await c.logs.cleanupLogs(30);

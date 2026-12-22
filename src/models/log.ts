@@ -1,6 +1,8 @@
 // Ported from copepod-rust-sdk (src/models). Wire names are kept: fields are snake_case.
 
 import type { JsonObject, JsonValue } from '../core/json.js';
+import type { HandlerCount, HourlyRequestCount, StatusCount } from './dashboard.js';
+
 /**
  * An action log entry.
  */
@@ -34,12 +36,27 @@ export interface ActionLog {
 }
 
 /**
- * Aggregated log statistics.
+ * Aggregated log statistics: the totals, and what happened over the last `hours`.
  */
 export interface LogStats {
-  total: number;
-  by_action?: JsonValue | null;
-  by_user?: JsonValue | null;
+  hours: number;
+  stats: LogTotals;
+  hourly_distribution: HourlyRequestCount[];
+  status_distribution: StatusCount[];
+  top_handlers: HandlerCount[];
+}
+
+/**
+ * Request totals over every log entry that is still kept.
+ */
+export interface LogTotals {
+  total_requests: number;
+  success_count: number;
+  error_count: number;
+  exception_count: number;
+  avg_duration_ms: number;
+  requests_last_24h: number;
+  errors_last_24h: number;
 }
 
 /**
