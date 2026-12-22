@@ -6,20 +6,63 @@ import type { AppBillingSignupPolicy, BillingEvidence } from './billing_self_ser
 import type { CreditTopup } from './credits.js';
 
 /**
- * A billing subscription.
+ * The billing status of an organisation: its plan, and what the plan allows.
  */
 export interface Subscription {
-  id: string;
-  org_id: string;
+  /**
+   * Empty: the server does not send it.
+   */
+  id?: string;
+  /**
+   * Empty: the server does not send it.
+   */
+  org_id?: string;
+  /**
+   * The plan's slug, `free` without a subscription. `plan` on the wire.
+   */
   plan_id: string;
   status: string;
+  entitlements?: SubscriptionEntitlement[];
   current_period_end?: string | null;
-  created: string;
-  updated: string;
+  /**
+   * The Unix epoch: the server does not send it.
+   */
+  created?: string;
+  /**
+   * As `Subscription::created`.
+   */
+  updated?: string;
 }
 
 /**
- * Request body to create a checkout session.
+ * One thing an organisation's plan allows.
+ */
+export interface SubscriptionEntitlement {
+  feature_key: string;
+  limit_value: string;
+}
+
+/**
+ * Body of `crate::CopepodClient::create_checkout`. The price must be the active plan's.
+ */
+export interface OrgCheckoutRequest {
+  /**
+   * The plan's slug.
+   */
+  plan: string;
+  /**
+   * The plan's monthly price, in cents.
+   */
+  amount_cents: number;
+  /**
+   * Three-letter ISO code, as the plan has it.
+   */
+  currency: string;
+  redirect_url?: string | null;
+}
+
+/**
+ * An older checkout body. The server refuses it with 422; send `OrgCheckoutRequest`.
  */
 export interface CheckoutRequest {
   plan_id: string;
@@ -31,7 +74,13 @@ export interface CheckoutRequest {
  * A checkout session returned by the API.
  */
 export interface CheckoutSession {
+  /**
+   * The payment's id. `payment_id` on the wire.
+   */
   id: string;
+  /**
+   * Where to send the customer. `checkout_url` on the wire.
+   */
   url: string;
 }
 

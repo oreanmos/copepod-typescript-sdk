@@ -3,7 +3,7 @@
 import type { CopepodCore } from '../core/client.js';
 import { pageOf } from '../core/list.js';
 import { seg } from '../core/path.js';
-import type { AppRole, ListResult, UserRole } from '../models/index.js';
+import type { AppRole, ListResult, RoleAssigned, UserRole } from '../models/index.js';
 
 export class RolesApi {
   constructor(private readonly c: CopepodCore) {}
@@ -44,9 +44,9 @@ export class RolesApi {
   }
 
   /**
-   * Assign a role to a user.
+   * Assign a role to a user; the body is `{ "role_id": ... }`.
    */
-  async assignRole(orgId: string, appId: string, userId: string, body: object): Promise<UserRole> {
+  async assignRole(orgId: string, appId: string, userId: string, body: object): Promise<RoleAssigned> {
     return this.c.post(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/users/${seg('user_id', userId)}/roles`, body);
   }
 

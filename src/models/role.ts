@@ -23,6 +23,13 @@ export interface UserRole {
 }
 
 /**
+ * The answer of giving a user a role.
+ */
+export interface RoleAssigned {
+  assigned: boolean;
+}
+
+/**
  * An action entry (permission).
  */
 /**

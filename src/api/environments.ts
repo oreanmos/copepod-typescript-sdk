@@ -2,7 +2,7 @@
 // scripts/port-rust/manual/environments.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
 import { pageOf } from '../core/list.js';
-import { seg } from '../core/path.js';
+import { seg, withQuery } from '../core/path.js';
 import type { AppEnv, ConfigEntry, ListResult } from '../models/index.js';
 
 export class EnvironmentsApi {
@@ -44,8 +44,17 @@ export class EnvironmentsApi {
   }
 
   /**
-   * Delete config entries for an app.
+   * Delete the config entry `key` of an environment; `env` is `production` when `None`.
    */
+  /** Delete the config entry `key` of an environment; `env` is `production` when left out. */
+  async deleteConfigEntry(appId: string, key: string, env?: string | null): Promise<void> {
+    return this.c.delete(withQuery(`api/platform/apps/${seg('app_id', appId)}/config`, [['key', key], ['env', env]]));
+  }
+
+  /**
+   * Sends no key, which the server refuses with 400.
+   */
+  /** @deprecated It sends no key, which the server refuses with 400; use {@link deleteConfigEntry}. */
   async deleteConfig(appId: string): Promise<void> {
     return this.c.delete(`api/platform/apps/${seg('app_id', appId)}/config`);
   }

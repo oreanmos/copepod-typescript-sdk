@@ -37,3 +37,15 @@ import { validateConsentText } from './audience.js';
   async updateAppBillingSettings(orgId: string, appId: string, body: AppBillingSettingsUpdate | AppBillingSettings): Promise<AppBillingSettings> {
     return this.c.put(`api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/billing/settings`, body);
   }
+// The server names the plan `plan` and the payment `payment_id` and `checkout_url`; the Rust SDK's names are filled in.
+// @method getBillingStatus
+  async getBillingStatus(orgId: string): Promise<Subscription> {
+    const raw = await this.c.get<Omit<Subscription, 'plan_id'> & { plan: string }>(`api/platform/orgs/${seg('org_id', orgId)}/billing`);
+    return { ...raw, plan_id: raw.plan };
+  }
+// @method createCheckout
+  /** Create a checkout session for an organization; the body is an {@link OrgCheckoutRequest}. */
+  async createCheckout(orgId: string, body: object): Promise<CheckoutSession> {
+    const raw = await this.c.post<{ payment_id: string; checkout_url: string }>(`api/platform/orgs/${seg('org_id', orgId)}/billing/checkout`, body);
+    return { ...raw, id: raw.payment_id, url: raw.checkout_url };
+  }

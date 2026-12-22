@@ -50,6 +50,17 @@ export interface ServiceAccount {
   updated: string;
 }
 
+/**
+ * A new service account and its key. `api_key` is shown only here, once; `Debug` leaves it out.
+ */
+export interface ServiceAccountCreated {
+  id: string;
+  name: string;
+  description?: string | null;
+  api_key: string;
+  created: string;
+}
+
 export interface ServiceAccountCreate {
   name: string;
   description?: string | null;

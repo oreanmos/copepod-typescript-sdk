@@ -1,8 +1,20 @@
 // @imports
+import { pageOf } from '../core/list.js';
 import type { QueryParams } from '../core/path.js';
 // @imports
 import type { UploadData } from './files.js';
 // @top
+// Support tickets name people `created_by`, `assigned_to` and `author_id`, and a comment's text `body`; the Rust SDK's names are filled in.
+function supportTicket(raw: Ticket & { created_by?: string; assigned_to?: string | null }): Ticket {
+  return { ...raw, user_id: raw.user_id ?? raw.created_by, assigned_to_id: raw.assigned_to_id ?? raw.assigned_to };
+}
+function supportComment(raw: TicketComment & { author_id?: string; body?: string }): TicketComment {
+  return { ...raw, user_id: raw.user_id ?? raw.author_id, content: raw.content ?? raw.body };
+}
+function supportPath(orgId: string, ticketId?: string): string {
+  const all = `api/platform/orgs/${seg('org_id', orgId)}/support/tickets`;
+  return ticketId === undefined ? all : `${all}/${seg('ticket_id', ticketId)}`;
+}
 function ticketQuery(q: TicketListQuery): QueryParams {
   return [
     ['page', q.page],
@@ -49,4 +61,31 @@ function ticketQuery(q: TicketListQuery): QueryParams {
 // @method listTicketsFiltered
   async listTicketsFiltered(query: TicketListQuery): Promise<ListResult<Ticket>> {
     return this.c.json({ method: 'GET', path: 'api/platform/tickets', query: ticketQuery(query) });
+  }
+// @method listSupportTickets
+  async listSupportTickets(orgId: string): Promise<ListResult<Ticket>> {
+    const page = pageOf<Ticket>(await this.c.get(supportPath(orgId)));
+    return { ...page, items: page.items.map(supportTicket) };
+  }
+// @method createSupportTicket
+  async createSupportTicket(orgId: string, body: object): Promise<Ticket> {
+    return supportTicket(await this.c.post<Ticket>(supportPath(orgId), body));
+  }
+// @method getSupportTicket
+  async getSupportTicket(orgId: string, ticketId: string): Promise<Ticket> {
+    return (await this.getSupportTicketWithComments(orgId, ticketId)).ticket;
+  }
+// @method getSupportTicketWithComments
+  async getSupportTicketWithComments(orgId: string, ticketId: string): Promise<SupportTicketDetail> {
+    const raw = await this.c.get<SupportTicketDetail>(supportPath(orgId, ticketId));
+    return { ticket: supportTicket(raw.ticket), comments: (raw.comments ?? []).map(supportComment) };
+  }
+// @method updateSupportTicket
+  async updateSupportTicket(orgId: string, ticketId: string, body: object): Promise<Ticket> {
+    return supportTicket(await this.c.patch<Ticket>(supportPath(orgId, ticketId), body));
+  }
+// @method addSupportComment
+  /** Add a comment to a support ticket; the body is `{ body }`. */
+  async addSupportComment(orgId: string, ticketId: string, body: object): Promise<TicketComment> {
+    return supportComment(await this.c.post<TicketComment>(`${supportPath(orgId, ticketId)}/comment`, body));
   }

@@ -3,8 +3,14 @@ import { CopepodError } from '../core/errors.js';
 // @top
 const PLATFORM = { kind: 'platform' } as const;
 // @method login
+  /**
+   * Log in with email and password, and keep the session. An account with MFA on throws a
+   * {@link CopepodError} of kind `mfa_required`: pass its `mfaChallenge.mfa_token` to
+   * {@link mfaVerify} or {@link mfaRecovery}.
+   */
   async login(email: string, password: string): Promise<AuthResponse> {
-    const resp = await this.c.json<AuthResponse>({ method: 'POST', path: 'api/platform/auth/login', json: { email, password }, auth: 'none' });
+    const resp = await this.c.json<AuthResponse | MfaChallenge>({ method: 'POST', path: 'api/platform/auth/login', json: { email, password }, auth: 'none' });
+    if ('mfa_required' in resp) throw CopepodError.mfaRequired(resp);
     await this.c.adoptAuthResponse(resp, PLATFORM);
     return resp;
   }

@@ -9,6 +9,15 @@ export interface DashboardStats {
   total_orgs?: number | null;
   total_records?: number | null;
   storage_used?: number | null;
+  /**
+   * Requests in the last 24 hours.
+   */
+  requests_24h?: number | null;
+  /**
+   * Failed requests in the last 24 hours.
+   */
+  errors_24h?: number | null;
+  avg_duration_ms_24h?: number | null;
 }
 
 /**
@@ -100,15 +109,43 @@ export interface ResourceInfo {
   cpu_usage?: number | null;
   memory_usage?: number | null;
   disk_usage?: DiskUsage | null;
+  /**
+   * Every disk of the server. The three fields above are never sent.
+   */
+  disk?: DiskUsage[];
+  /**
+   * When a cache is configured.
+   */
+  cache?: ResourceCache | null;
 }
 
 /**
- * Disk usage details.
+ * Disk usage details, in bytes.
  */
 export interface DiskUsage {
+  path?: string;
+  /**
+   * `total_bytes` on the wire.
+   */
   total: number;
+  /**
+   * `used_bytes` on the wire.
+   */
   used: number;
+  /**
+   * `available_bytes` on the wire.
+   */
   available: number;
+}
+
+/**
+ * The state of the server's cache.
+ */
+export interface ResourceCache {
+  connected: boolean;
+  used_memory_bytes: number;
+  total_keys: number;
+  hit_rate: number;
 }
 
 export interface OperationsBackupSummary {

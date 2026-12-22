@@ -9,6 +9,7 @@ import type {
   AiPausedForReview,
   CheckoutPending,
   CreditsExhausted,
+  MfaChallenge,
   ContentProblem,
   ContentRevisionConflict,
   ContentTypeChange,
@@ -365,7 +366,7 @@ export const MAX_ERROR_BODY_CHARS = 512;
  * - `io`: reading local files failed (Node only: `syncMigrationsDir`);
  * - `state`: the call does not fit how the client is configured.
  */
-export type CopepodErrorKind = 'api' | 'network' | 'auth' | 'invalid_argument' | 'decode' | 'sse' | 'io' | 'state';
+export type CopepodErrorKind = 'api' | 'network' | 'auth' | 'mfa_required' | 'invalid_argument' | 'decode' | 'sse' | 'io' | 'state';
 
 export interface CopepodErrorInit {
   kind: CopepodErrorKind;
@@ -399,6 +400,8 @@ export class CopepodError extends Error {
   readonly retryAfterMs: number | null;
   /** True for a `network` error caused by the client's timeout. */
   readonly timedOut: boolean;
+  /** Private, so that printing the error does not show the token. */
+  #mfaChallenge: MfaChallenge | null = null;
 
   constructor(init: CopepodErrorInit) {
     super(init.message, init.cause === undefined ? undefined : { cause: init.cause });
@@ -418,6 +421,13 @@ export class CopepodError extends Error {
 
   static auth(message: string): CopepodError {
     return new CopepodError({ kind: 'auth', message });
+  }
+
+  /** The password was right and the account has MFA on; see {@link mfaChallenge}. */
+  static mfaRequired(challenge: MfaChallenge): CopepodError {
+    const error = new CopepodError({ kind: 'mfa_required', message: 'A second factor is required to finish signing in' });
+    error.#mfaChallenge = challenge;
+    return error;
   }
 
   static state(message: string): CopepodError {
@@ -467,6 +477,14 @@ export class CopepodError extends Error {
       details,
       retryAfterMs: parseRetryAfter(headers?.get('retry-after') ?? null),
     });
+  }
+
+  /**
+   * The challenge of a platform sign-in that needs a second factor (Rust `mfa_challenge`), or null:
+   * pass its `mfa_token` to `platformAuth.mfaVerify` or `platformAuth.mfaRecovery`.
+   */
+  get mfaChallenge(): MfaChallenge | null {
+    return this.#mfaChallenge;
   }
 
   /** HTTP status of an API error (Rust `api_status`), or null. */
