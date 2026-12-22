@@ -43,7 +43,7 @@ export interface SubscriptionEntitlement {
 }
 
 /**
- * Body of `crate::CopepodClient::create_checkout`. The price must be the active plan's.
+ * Body of `crate::CopepodClient::create_checkout_idempotent`. The price must be the active plan's.
  */
 export interface OrgCheckoutRequest {
   /**
