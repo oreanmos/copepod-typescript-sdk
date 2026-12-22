@@ -98,6 +98,11 @@ describe('app users and logs', () => {
     expect(await at(log).c.logs.getLog('l1')).toEqual(read);
   });
 
+  it('listActions keeps the server names, with key and group filled in', async () => {
+    const action = { id: 'n1', action_key: 'records.create', name: 'Create record', description: 'd', handler_group: 'records' };
+    expect(await at([action]).c.actions.listActions()).toEqual([{ ...action, key: 'records.create', group: 'records' }]);
+  });
+
   it('cleanupLogs deletes, which is the route the server has', async () => {
     const { c, seen } = at({ deleted: 3, retention_days: 30 });
     await c.logs.cleanupLogs(30);
