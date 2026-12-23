@@ -1,7 +1,7 @@
 // Generated from copepod-rust-sdk src/api/tickets.rs by scripts/port-rust; hand-written parts live in
 // scripts/port-rust/manual/tickets.ts. Edit those, not this file.
 import type { CopepodCore } from '../core/client.js';
-import { CopepodError } from '../core/errors.js';
+import { attachmentDisposition } from '../core/disposition.js';
 import type { JsonValue } from '../core/json.js';
 import { pageOf } from '../core/list.js';
 import { seg, validateSegment } from '../core/path.js';
@@ -105,19 +105,18 @@ export class TicketsApi {
 
   /**
    * Upload an attachment to a ticket.
+   *
+   * The server keeps the last part of a path as the file's name and may refuse a file for its
+   * size (413) or extension (400).
    */
   async uploadAttachment(orgId: string, appId: string, ticketId: string, data: UploadData, filename: string, contentType: string): Promise<TicketAttachment> {
     const path = `api/platform/orgs/${seg('org_id', orgId)}/apps/${seg('app_id', appId)}/tickets/${seg('ticket_id', ticketId)}/attachments`;
-    // eslint-disable-next-line no-control-regex
-    if (/["\\\u0000-\u001f\u007f]/.test(filename)) {
-      throw CopepodError.invalidArgument('filename must not contain quotes, backslashes or control characters');
-    }
     return this.c.json({
       method: 'POST',
       path,
       body: data as BodyInit,
       contentType,
-      headers: { 'Content-Disposition': `attachment; filename="${filename}"` },
+      headers: { 'Content-Disposition': attachmentDisposition(filename) },
       auth: 'bearer',
     });
   }
