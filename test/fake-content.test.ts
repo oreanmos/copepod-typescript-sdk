@@ -92,6 +92,52 @@ describe('FakeContent', () => {
     expect([listed.total_items, listed.items[0]?.title, listed.counts?.all]).toEqual([1, 'Hello', 1]);
   });
 
+  it('delivers what is inside a list, an object or blocks as it does a field of its own', async () => {
+    const { content, of } = setup();
+    const nested: ContentTypeInput = {
+      ...blog,
+      fields: [
+        ...blog.fields,
+        { name: 'pictures', kind: 'list', of: { kind: 'image' } },
+        { name: 'author', kind: 'object', fields: [{ name: 'photo', kind: 'image' }, { name: 'bio', kind: 'markdown' }] },
+        {
+          name: 'sections',
+          kind: 'blocks',
+          blocks: {
+            gallery: { label: 'Gallery', fields: [{ name: 'pictures', kind: 'list', of: { kind: 'image' } }, { name: 'by', kind: 'relation', to: 'blog' }] },
+            download: { label: 'Download', fields: [{ name: 'file', kind: 'file' }, { name: 'note', kind: 'text' }] },
+          },
+        },
+      ],
+    };
+    await content.putType('blog', nested, false);
+    const { id, url } = await content.uploadMedia(new Uint8Array([1, 2]), 'a.png', 'image/png', 'Its own');
+    const draft = await content.createEntry('blog', { title: 'Draft', slug: 'draft' });
+    const e = await content.createEntry('blog', {
+      title: 'Nested',
+      slug: 'nested',
+      pictures: [{ id, alt: 'Here' }, { id: 'gone' }, { id }],
+      author: { photo: { id }, bio: `![x](media:${id})` },
+      sections: [
+        { block: 'gallery', pictures: [{ id: 'gone' }, { id }], by: draft.id },
+        { block: 'download', file: { id } },
+        { block: 'removed', text: 'a block the type no longer has' },
+      ],
+    });
+    await content.publish(e.id, { rev: e.rev });
+
+    const image = { id, url, alt: 'Its own', caption: '', width: null, height: null, mime: 'image/png' };
+    const data = (await of().deliveryGet('blog', 'nested')).data as Record<string, unknown>;
+    // An item with nothing to show is left out; a member with nothing to show is null.
+    expect(data.pictures).toEqual([{ ...image, alt: 'Here' }, image]);
+    expect(data.author).toEqual({ photo: image, bio: `![x](${url})` });
+    expect(data.sections).toEqual([
+      { block: 'gallery', pictures: [image], by: null },
+      { block: 'download', file: { id, url, filename: 'a.png', mime: 'image/png', size: 2 } },
+    ]);
+    expect((await of().deliveryList('blog')).items[0]?.data).toEqual(data);
+  });
+
   it('needs a key for a private type and never serves a draft to a preview token', async () => {
     const { content, of } = setup();
     await content.putType('blog', { ...blog, public: false }, false);

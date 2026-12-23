@@ -1,5 +1,5 @@
 // The delivery routes of the fake: live entries in the shapes of reference.md §9.
-import type { FakeContentType } from './fake-content-diff.js';
+import type { FakeContentField, FakeContentType } from './fake-content-diff.js';
 import { FakeFilterError, matchesFakeFilter, parseFakeFilter } from './fake-filter.js';
 import { Fail, json, type FakeRow } from './fake-http.js';
 
@@ -43,7 +43,29 @@ export function entryPath(def: FakeContentType, slug: string | null): string | n
   return slug ? def.path.replace('{slug}', slug) : null;
 }
 
-function value(source: FakeDeliverySource, kind: string, raw: unknown): unknown {
+const isRow = (raw: unknown): raw is FakeRow => typeof raw === 'object' && raw !== null && !Array.isArray(raw);
+
+/** The members of an object or block that are there: an optional one may be absent. */
+function members(source: FakeDeliverySource, fields: FakeContentField[], raw: FakeRow): FakeRow {
+  return Object.fromEntries(fields.filter((f) => f.name in raw).map((f) => [f.name, value(source, f, raw[f.name])]));
+}
+
+/** `null` when there is nothing to show; an item of a list is then left out. */
+function value(source: FakeDeliverySource, field: FakeContentField, raw: unknown): unknown {
+  const kind = field.kind;
+  if (kind === 'list') {
+    if (!Array.isArray(raw)) return null;
+    return raw.map((item) => value(source, field.of as FakeContentField, item)).filter((item) => item !== null);
+  }
+  if (kind === 'object') return isRow(raw) ? members(source, field.fields as FakeContentField[], raw) : null;
+  if (kind === 'blocks') {
+    if (!Array.isArray(raw)) return null;
+    const blocks = field.blocks as Record<string, { fields: FakeContentField[] }>;
+    return raw.filter(isRow).flatMap((item) => {
+      const block = blocks[String(item.block)];
+      return block ? [{ ...members(source, block.fields, item), block: item.block }] : [];
+    });
+  }
   if (kind === 'image' || kind === 'file') {
     const ref = raw as { id?: string; alt?: string } | null;
     const m = ref?.id ? source.media.get(ref.id) : undefined;
@@ -69,7 +91,7 @@ function shape(source: FakeDeliverySource, entry: FakeLiveEntry, fields: string[
   const data: FakeRow = {};
   for (const field of source.def.fields) {
     if (fields.length && !fields.includes(field.name)) continue;
-    data[field.name] = value(source, field.kind, entry.data[field.name] ?? null);
+    data[field.name] = value(source, field, entry.data[field.name] ?? null);
   }
   return {
     id: entry.id,
