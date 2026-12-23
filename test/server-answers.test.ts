@@ -10,6 +10,33 @@ const ticket = {
   assigned_to: 'u2', created_by: 'u1', created: AT, updated: AT,
 };
 
+describe('the name of an uploaded ticket attachment', () => {
+  const sent = async (name: string) => {
+    const row = { id: 'a1', ticket_id: 't1', file_name: name, stored_key: 'k', content_type: 'image/png', file_size: 3, uploaded_by: 'u1', created: AT };
+    const { c, seen } = client(() => json(200, row), { token: 't' });
+    expect(await c.tickets.uploadAttachment('o1', 'a1', 't1', new Uint8Array([1, 2, 3]), name, 'image/png')).toMatchObject({ file_name: name });
+    return seen[0]!.headers.get('content-disposition');
+  };
+
+  it('goes as it is when it is plain', async () => {
+    expect(await sent('screen shot.png')).toBe('attachment; filename="screen shot.png"');
+  });
+
+  it('is also sent encoded when a header cannot hold it', async () => {
+    expect(await sent('schermata è.png')).toBe('attachment; filename="schermata _.png"; filename*=UTF-8\'\'schermata%20%C3%A8.png');
+    // macOS puts a narrow no-break space before AM and PM.
+    expect(await sent('Screenshot 10.15.00\u202fAM.png'))
+      .toBe('attachment; filename="Screenshot 10.15.00_AM.png"; filename*=UTF-8\'\'Screenshot%2010.15.00%E2%80%AFAM.png');
+    expect(await sent('it\'s "(1)"*.png')).toBe('attachment; filename="it\'s _(1)_*.png"; filename*=UTF-8\'\'it%27s%20%22%281%29%22%2A.png');
+  });
+
+  it('is refused with control characters or broken text', async () => {
+    for (const name of ['a\r\nX: 1.png', 'a\u0000.png', 'a\ud800.png']) {
+      await expect(sent(name)).rejects.toMatchObject({ kind: 'invalid_argument' });
+    }
+  });
+});
+
 describe('answers as the server sends them', () => {
   it('login says that a second factor is needed', async () => {
     const { c } = at({ mfa_required: true, mfa_token: 'pending-token' });
